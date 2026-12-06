@@ -5,6 +5,7 @@ import { BookOpenCheck, CalendarDays, X } from 'lucide-react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { colors } from '@/design/tokens';
 import { dateKey, shortDateLabel, startOfWeek } from './home-date';
+import { summarizeSyllabusProgress } from './syllabus-math';
 import type { ParentLearner, ParentSyllabusProgress } from './home-types';
 
 type Period = 'Today' | 'This week' | 'This month';
@@ -22,9 +23,10 @@ export function SyllabusDetailSheet({ visible, onClose, learner, subjects }: Pro
     : period === 'This week'
       ? dateKey(startOfWeek(now))
       : dateKey(new Date(now.getFullYear(), now.getMonth(), 1, 12));
-  const totalUnits = subjects.reduce((sum, item) => sum + item.totalUnits, 0);
-  const completedUnits = subjects.reduce((sum, item) => sum + item.completedUnits, 0);
-  const coveredPercent = totalUnits ? Math.round((completedUnits / totalUnits) * 100) : 0;
+  const totals = summarizeSyllabusProgress(subjects);
+  const totalUnits = totals.totalUnits;
+  const completedUnits = totals.completedUnits;
+  const coveredPercent = totals.percent;
   const activity = useMemo(() => subjects.map((subject) => ({
     subject,
     count: subject.completedUnitDates.filter((date) => date >= start && date <= today).length,
@@ -58,7 +60,7 @@ export function SyllabusDetailSheet({ visible, onClose, learner, subjects }: Pro
                 <Text style={styles.coverageCount}>{completedUnits}<Text style={styles.coverageTotal}> / {totalUnits} units</Text></Text>
                 <Text style={styles.coverageHint}>Across {subjects.length} {subjects.length === 1 ? 'subject' : 'subjects'}</Text>
               </View>
-              <View style={styles.percentBadge}><Text style={styles.percentValue}>{coveredPercent}%</Text><Text style={styles.percentLabel}>complete</Text></View>
+              <View style={styles.percentBadge}><Text style={styles.percentValue}>{coveredPercent === null ? '—' : `${coveredPercent}%`}</Text><Text style={styles.percentLabel}>complete</Text></View>
             </View>
 
             <View style={styles.activityHeading}>

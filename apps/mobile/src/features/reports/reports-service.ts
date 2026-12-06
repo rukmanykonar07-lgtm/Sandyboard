@@ -31,20 +31,27 @@ const assessmentUnitSchema = z.object({
   unit_code: z.string().nullable(),
   unit_title: z.string().nullable(),
 });
+const assessmentTermSchema = z.object({
+  assessment_id: z.string(),
+  term_number: z.coerce.number().int().min(1).max(4).nullable(),
+});
 
 export async function getParentAssessmentReport(learnerId: string): Promise<ReportAssessment[]> {
   if (!supabase) throw new Error('Sandyboard is not connected to its data service.');
-  const [reportResult, unitResult] = await Promise.all([
+  const [reportResult, unitResult, termResult] = await Promise.all([
     supabase.rpc('get_parent_assessment_report', { _learner_id: learnerId }),
     supabase.rpc('get_parent_assessment_units', { _learner_id: learnerId }),
+    supabase.rpc('get_parent_assessment_terms', { _learner_id: learnerId }),
   ]);
   if (reportResult.error) throw reportResult.error;
   if (unitResult.error) throw unitResult.error;
+  if (termResult.error) throw termResult.error;
   const parsed = z.array(assessmentSchema).parse(reportResult.data ?? []);
   const unitLabels = new Map(z.array(assessmentUnitSchema).parse(unitResult.data ?? []).map((row) => [
     row.assessment_id,
     { code: row.unit_code, title: row.unit_title },
   ]));
+  const terms = new Map(z.array(assessmentTermSchema).parse(termResult.data ?? []).map((row) => [row.assessment_id, row.term_number as 1 | 2 | 3 | 4 | null]));
   return parsed.map((row) => {
     const unit = unitLabels.get(row.assessment_id);
     const unitGroupKey = unit && (unit.title || unit.code) ? `${unit.code ?? ''}:${unit.title ?? ''}` : null;
@@ -54,6 +61,7 @@ export async function getParentAssessmentReport(learnerId: string): Promise<Repo
       unitGroupKey,
       unitCode: unit?.code ?? null,
       unitTitle: unit?.title ?? null,
+      termNumber: terms.get(row.assessment_id) ?? null,
       title: row.title,
       kind: row.kind,
       date: row.assessment_date,

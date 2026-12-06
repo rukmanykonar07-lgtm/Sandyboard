@@ -37,12 +37,14 @@ import { useSession } from '@/providers/SessionProvider';
 import { useParentHome } from '@/features/home/use-parent-home';
 import type { ParentRemark, ParentSyllabusProgress } from '@/features/home/home-types';
 import { fullDateLabel, shortDateLabel } from '@/features/home/home-date';
+import { getSyllabusPercent, summarizeSyllabusProgress } from '@/features/home/syllabus-math';
 import { createDemoRemarks, formatResultAge, type DemoAssessment } from './demo-data';
+import { SyllabusDetailSheet } from '@/features/home/SyllabusDetailSheet';
 import type { ReportAssessment } from './report-types';
 import { useParentAssessments } from './use-parent-assessments';
 
 type AssessmentKind = 'All' | 'Tests' | 'Exams';
-type UnitAssessmentGroup = { key: string; subject: string; code: string; title: string; unassigned: boolean; assessments: ReportAssessment[] };
+type TermAssessmentGroup = { key: string; termNumber: number | null; title: string; assessments: ReportAssessment[] };
 
 export function ParentReportsScreen() {
   const routeParams = useLocalSearchParams<{ open?: string }>();
@@ -50,9 +52,12 @@ export function ParentReportsScreen() {
   const { state: sessionState } = useSession();
   const { data, isLoading, isError, isRefetching, refetch } = useParentHome();
   const [assessmentKind, setAssessmentKind] = useState<AssessmentKind>('All');
+  const [selectedTerm, setSelectedTerm] = useState<number | null>(null);
+  const [termPickerOpen, setTermPickerOpen] = useState(false);
   const [expandedAssessment, setExpandedAssessment] = useState<string | null>(null);
   const [detailSheet, setDetailSheet] = useState<'assessments' | 'remarks' | 'past' | 'unit' | null>(null);
-  const [selectedUnit, setSelectedUnit] = useState<UnitAssessmentGroup | null>(null);
+  const [syllabusOpen, setSyllabusOpen] = useState(false);
+  const [selectedTermGroup, setSelectedTermGroup] = useState<TermAssessmentGroup | null>(null);
   const [selectedLearnerId, setSelectedLearnerId] = useState<string | null>(null);
   const [learnerPickerOpen, setLearnerPickerOpen] = useState(false);
   const sample = sessionState.status === 'demo';
@@ -78,11 +83,12 @@ export function ParentReportsScreen() {
   const attendancePercent = attendanceSessions.length ? Math.round((presentCount / attendanceSessions.length) * 100) : null;
   const average = assessments[0] ? Math.round(assessments[0].overallAveragePercent) : null;
   const filteredAssessments = assessments
+    .filter((item) => selectedTerm === null || item.termNumber === selectedTerm)
     .filter((item) => assessmentKind === 'All' || item.kind === assessmentKind.slice(0, -1).toLowerCase())
     .slice()
     .sort((left, right) => right.date.localeCompare(left.date) || right.id.localeCompare(left.id));
-  const openUnitDetails = (unit: UnitAssessmentGroup) => {
-    setSelectedUnit(groupAssessmentsByUnit(filteredAssessments).find((group) => group.key === unit.key) ?? unit);
+  const openTermDetails = (group: TermAssessmentGroup) => {
+    setSelectedTermGroup(groupAssessmentsByTerm(filteredAssessments).find((item) => item.key === group.key) ?? group);
     setDetailSheet('unit');
   };
   const visibleAssessments = filteredAssessments.slice(0, 3);
@@ -94,8 +100,8 @@ export function ParentReportsScreen() {
   const pastComparisons = getPastResultComparisons(assessments);
   const firstName = learner?.preferredName || learner?.fullName.split(' ')[0] || 'Your child';
   const syllabus = data?.syllabus.filter((subject) => subject.id.startsWith(`${learner?.id}:`)) ?? [];
-  const syllabusTotals = syllabus.reduce((total, item) => ({ done: total.done + item.completedUnits, all: total.all + item.totalUnits }), { done: 0, all: 0 });
-  const syllabusPercent = syllabusTotals.all ? Math.round((syllabusTotals.done / syllabusTotals.all) * 100) : null;
+  const syllabusTotals = summarizeSyllabusProgress(syllabus);
+  const syllabusPercent = syllabusTotals.percent;
 
   if (isLoading && !data) return <ReportLoading />;
   if (isError && !data) return <ReportError onRetry={() => void refetch()} />;
@@ -155,7 +161,7 @@ export function ParentReportsScreen() {
         </Animated.View>
 
         <Animated.View entering={entrance(220)} style={styles.statsRow}>
-          <SummaryStat icon={<BookOpenCheck size={16} color={colors.positive} />} label="SYLLABUS COVERED" value={syllabusPercent === null ? '—' : `${syllabusPercent}%`} detail={syllabusPercent === null ? 'No units shared yet' : `${syllabusTotals.done} of ${syllabusTotals.all} units`} tint={colors.positiveTint} />
+          <SummaryStat icon={<BookOpenCheck size={16} color={colors.positive} />} label="SYLLABUS COVERED" value={syllabusPercent === null ? '—' : `${syllabusPercent}%`} detail={syllabusPercent === null ? 'No units shared yet' : `${syllabusTotals.completedUnits} of ${syllabusTotals.totalUnits} units`} tint={colors.positiveTint} />
           <SummaryStat icon={<FileText size={16} color={colors.primaryDark} />} label="CLASS NOTES" value={`${sessions.filter((session) => session.taughtSummary).length}`} detail="shared in recent classes" tint={colors.primaryTint} />
         </Animated.View>
 
@@ -171,6 +177,7 @@ export function ParentReportsScreen() {
           <Animated.View entering={entrance(300)} style={styles.subjectCard}>
             {syllabus.map((subject, index) => <SubjectProgress key={subject.id} subject={subject} last={index === syllabus.length - 1} />)}
             <Text style={styles.sourceNote}>Coverage is based on units marked complete by the centre.</Text>
+            <Pressable onPress={() => setSyllabusOpen(true)} style={styles.viewResults} accessibilityRole="button" accessibilityLabel="View detailed syllabus progress"><Text style={styles.viewResultsText}>View detailed progress</Text><ChevronRight size={16} color={colors.primaryDark} /></Pressable>
           </Animated.View>
         ) : (
           <EmptyCard icon={<BookOpenCheck size={18} color={colors.primaryDark} />} title="No syllabus has been shared" copy="When teachers add units to the class plan, you’ll see what’s covered here." />
@@ -188,15 +195,16 @@ export function ParentReportsScreen() {
             <View style={styles.filterRow}>
               {(['All', 'Tests', 'Exams'] as AssessmentKind[]).map((kind) => <Pressable key={kind} onPress={() => { setAssessmentKind(kind); setExpandedAssessment(null); }} accessibilityRole="button" accessibilityState={{ selected: assessmentKind === kind }} style={[styles.filter, assessmentKind === kind && styles.filterActive]}><Text style={[styles.filterLabel, assessmentKind === kind && styles.filterLabelActive]}>{kind}</Text></Pressable>)}
             </View>
+            <TermPicker selectedTerm={selectedTerm} open={termPickerOpen} onToggle={() => setTermPickerOpen((value) => !value)} onSelect={(term) => { setSelectedTerm(term); setTermPickerOpen(false); setExpandedAssessment(null); }} />
             <View style={styles.resultsCard}>
               <AssessmentGroups
                 assessments={visibleAssessments}
                 learnerName={firstName}
                 expandedAssessment={expandedAssessment}
                 onToggle={(id) => setExpandedAssessment(expandedAssessment === id ? null : id)}
-                onOpenUnit={openUnitDetails}
+                onOpenUnit={openTermDetails}
               />
-              {!filteredAssessments.length ? <Text style={styles.noFilterResults}>No {assessmentKind.toLowerCase()} in this sample period.</Text> : null}
+              {!filteredAssessments.length ? <Text style={styles.noFilterResults}>No {assessmentKind === 'All' ? 'results' : assessmentKind.toLowerCase()} for {selectedTerm ? `Term ${selectedTerm}` : 'these terms'} yet.</Text> : null}
               {filteredAssessments.length > 3 ? <Pressable onPress={() => setDetailSheet('assessments')} style={styles.viewResults} accessibilityRole="button"><Text style={styles.viewResultsText}>View all results</Text><ChevronRight size={16} color={colors.primaryDark} /></Pressable> : null}
               {pastComparisons.length ? <>
                 <View style={reportExtraStyles.pastResultsDivider} />
@@ -241,20 +249,21 @@ export function ParentReportsScreen() {
       <Modal visible={detailSheet !== null} transparent animationType="slide" onRequestClose={() => setDetailSheet(null)} statusBarTranslucent>
         <View style={reportExtraStyles.detailBackdrop}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setDetailSheet(null)} accessibilityRole="button" accessibilityLabel="Close report details" />
-          <View style={reportExtraStyles.detailSheet} accessibilityRole="dialog" accessibilityLabel={detailSheet === 'assessments' ? 'Assessment results' : detailSheet === 'remarks' ? 'Teacher remarks' : detailSheet === 'past' ? 'Past results' : `${selectedUnit?.subject ?? 'Unit'} results`}>
+          <View style={reportExtraStyles.detailSheet} accessibilityRole="dialog" accessibilityLabel={detailSheet === 'assessments' ? 'Assessment results' : detailSheet === 'remarks' ? 'Teacher remarks' : detailSheet === 'past' ? 'Past results' : `${selectedTermGroup?.title ?? 'Term'} results`}>
             <View style={reportExtraStyles.sheetGrabber} />
             <View style={reportExtraStyles.sheetHeader}>
               <View style={reportExtraStyles.sheetIcon}>{detailSheet === 'remarks' ? <MessageCircleHeart size={19} color={colors.primaryDark} /> : <ClipboardList size={19} color={colors.primaryDark} />}</View>
               <View style={reportExtraStyles.sheetHeaderCopy}>
-                <Text style={reportExtraStyles.sheetTitle} accessibilityRole="header">{detailSheet === 'assessments' ? 'Assessment results' : detailSheet === 'remarks' ? 'Teacher remarks' : detailSheet === 'past' ? 'Past results' : selectedUnit?.title ?? 'Unit results'}</Text>
+                <Text style={reportExtraStyles.sheetTitle} accessibilityRole="header">{detailSheet === 'assessments' ? 'Assessment results' : detailSheet === 'remarks' ? 'Teacher remarks' : detailSheet === 'past' ? 'Past results' : selectedTermGroup?.title ?? 'Term results'}</Text>
                 <Text style={reportExtraStyles.sheetEyebrow}>{detailSheet === 'remarks' ? 'TEACHER OBSERVATIONS' : 'TESTS & EXAMS'}</Text>
               </View>
               <Pressable onPress={() => setDetailSheet(null)} style={reportExtraStyles.sheetClose} accessibilityRole="button" accessibilityLabel="Close details"><X size={19} color={colors.ink} /></Pressable>
             </View>
-            <Text style={reportExtraStyles.sheetSubtitle}>{detailSheet === 'assessments' ? `${filteredAssessments.length} ${filteredAssessments.length === 1 ? 'result' : 'results'} · newest first` : detailSheet === 'remarks' ? `${reportRemarks.length} ${reportRemarks.length === 1 ? 'remark' : 'remarks'} · newest first` : detailSheet === 'past' ? 'How repeat assessments changed over time' : selectedUnit ? `${selectedUnit.subject} · ${selectedUnit.code} · ${selectedUnit.assessments.length} results` : 'Unit results'}</Text>
+            <Text style={reportExtraStyles.sheetSubtitle}>{detailSheet === 'assessments' ? `${filteredAssessments.length} ${filteredAssessments.length === 1 ? 'result' : 'results'} · newest first` : detailSheet === 'remarks' ? `${reportRemarks.length} ${reportRemarks.length === 1 ? 'remark' : 'remarks'} · newest first` : detailSheet === 'past' ? 'How repeat assessments changed over time' : selectedTermGroup ? `${selectedTermGroup.assessments.length} results` : 'Term results'}</Text>
             {detailSheet === 'assessments' ? <View style={styles.filterRow}>
               {(['All', 'Tests', 'Exams'] as AssessmentKind[]).map((kind) => <Pressable key={kind} onPress={() => { setAssessmentKind(kind); setExpandedAssessment(null); }} accessibilityRole="button" accessibilityState={{ selected: assessmentKind === kind }} style={[styles.filter, assessmentKind === kind && styles.filterActive]}><Text style={[styles.filterLabel, assessmentKind === kind && styles.filterLabelActive]}>{kind}</Text></Pressable>)}
             </View> : null}
+            {detailSheet === 'assessments' ? <TermPicker selectedTerm={selectedTerm} open={termPickerOpen} onToggle={() => setTermPickerOpen((value) => !value)} onSelect={(term) => { setSelectedTerm(term); setTermPickerOpen(false); setExpandedAssessment(null); }} /> : null}
             <ScrollView style={reportExtraStyles.sheetScroll} contentContainerStyle={reportExtraStyles.sheetList} showsVerticalScrollIndicator={false}>
               {detailSheet === 'assessments' ? (
                 <View style={styles.resultsCard}>
@@ -263,17 +272,18 @@ export function ParentReportsScreen() {
                     learnerName={firstName}
                     expandedAssessment={expandedAssessment}
                     onToggle={(id) => setExpandedAssessment(expandedAssessment === id ? null : id)}
-                    onOpenUnit={openUnitDetails}
+                    onOpenUnit={openTermDetails}
                   />
-                  {!filteredAssessments.length ? <Text style={styles.noFilterResults}>No {assessmentKind.toLowerCase()} have been shared yet.</Text> : null}
+                  {!filteredAssessments.length ? <Text style={styles.noFilterResults}>No {assessmentKind === 'All' ? 'results' : assessmentKind.toLowerCase()} for {selectedTerm ? `Term ${selectedTerm}` : 'these terms'} yet.</Text> : null}
                 </View>
               ) : detailSheet === 'remarks' ? <View style={styles.notesList}>{reportRemarks.map((remark) => <RemarkRow key={remark.id} remark={remark} />)}</View>
               : detailSheet === 'past' ? <View style={reportExtraStyles.pastResultsCard}>{pastComparisons.map((comparison, index) => <PastComparisonRow key={comparison.subject} comparison={comparison} learnerName={firstName} last={index === pastComparisons.length - 1} />)}<Text style={styles.sourceNote}>{sample ? 'Change is calculated from each subject’s latest two results in the sample roster.' : 'Change and class averages are calculated from published assessment records.'}</Text></View>
-              : selectedUnit ? <View style={styles.resultsCard}>{selectedUnit.assessments.map((assessment, index) => <AssessmentRow key={assessment.id} assessment={assessment} learnerName={firstName} expanded={expandedAssessment === assessment.id} onPress={() => setExpandedAssessment(expandedAssessment === assessment.id ? null : assessment.id)} last={index === selectedUnit.assessments.length - 1} />)}</View> : null}
+              : selectedTermGroup ? <View style={styles.resultsCard}>{selectedTermGroup.assessments.map((assessment, index) => <AssessmentRow key={assessment.id} assessment={assessment} learnerName={firstName} expanded={expandedAssessment === assessment.id} onPress={() => setExpandedAssessment(expandedAssessment === assessment.id ? null : assessment.id)} last={index === selectedTermGroup.assessments.length - 1} />)}</View> : null}
             </ScrollView>
           </View>
         </View>
       </Modal>
+      <SyllabusDetailSheet visible={syllabusOpen} onClose={() => setSyllabusOpen(false)} learner={learner} subjects={syllabus} />
       <Modal visible={learnerPickerOpen} transparent animationType="fade" onRequestClose={() => setLearnerPickerOpen(false)}>
         <View style={styles.modalRoot}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setLearnerPickerOpen(false)} accessibilityRole="button" accessibilityLabel="Close learner picker" />
@@ -340,15 +350,15 @@ function RecentAttendanceCard({ percent, presentCount, total, unavailable }: { p
 }
 
 function SubjectProgress({ subject, last }: { subject: ParentSyllabusProgress; last: boolean }) {
-  const pct = subject.totalUnits ? Math.round((subject.completedUnits / subject.totalUnits) * 100) : 0;
+  const pct = getSyllabusPercent(subject.completedUnits, subject.totalUnits);
   const tint = subject.subjectName.toLowerCase().includes('math') ? '#E8EDFF' : subject.subjectName.toLowerCase().includes('science') ? '#E8F3EC' : '#F6EFE2';
   const mark = subject.subjectName.toLowerCase().includes('math') ? <Text style={styles.mathGlyph}>∑</Text> : subject.subjectName.toLowerCase().includes('science') ? <Atom size={17} color={colors.positive} /> : <BookOpenCheck size={16} color={colors.caution} />;
   return (
     <View style={[styles.subjectRow, last && styles.subjectRowLast]}>
       <View style={[styles.subjectMark, { backgroundColor: tint }]}>{mark}</View>
       <View style={styles.subjectContent}>
-        <View style={styles.subjectTitleLine}><Text style={styles.subjectName}>{subject.subjectName}</Text><Text style={styles.subjectPct}>{pct}%</Text></View>
-        <View style={styles.progressTrack} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: pct }} accessibilityLabel={`${subject.subjectName} syllabus progress`}><View style={[styles.progressFill, { width: `${pct}%` }]} /></View>
+        <View style={styles.subjectTitleLine}><Text style={styles.subjectName}>{subject.subjectName}</Text><Text style={styles.subjectPct}>{pct === null ? '—' : `${pct}%`}</Text></View>
+        <View style={styles.progressTrack} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: pct ?? 0 }} accessibilityLabel={`${subject.subjectName} syllabus progress`}><View style={[styles.progressFill, { width: `${pct ?? 0}%` }]} /></View>
         <View style={styles.subjectMeta}><Text style={styles.unitCount}>{subject.completedUnits} of {subject.totalUnits} units</Text>{subject.currentUnit ? <Text style={styles.currentUnit} numberOfLines={1}>Now: {subject.currentUnit}</Text> : null}</View>
       </View>
     </View>
@@ -372,13 +382,13 @@ function AssessmentRow({ assessment, learnerName, expanded, onPress, last }: { a
   );
 }
 
-function AssessmentGroups({ assessments, learnerName, expandedAssessment, onToggle, onOpenUnit }: { assessments: ReportAssessment[]; learnerName: string; expandedAssessment: string | null; onToggle: (id: string) => void; onOpenUnit: (unit: UnitAssessmentGroup) => void }) {
-  const groups = groupAssessmentsByUnit(assessments);
+function AssessmentGroups({ assessments, learnerName, expandedAssessment, onToggle, onOpenUnit }: { assessments: ReportAssessment[]; learnerName: string; expandedAssessment: string | null; onToggle: (id: string) => void; onOpenUnit: (group: TermAssessmentGroup) => void }) {
+  const groups = groupAssessmentsByTerm(assessments);
   return <>{groups.map((group, groupIndex) => <View key={group.key} style={[styles.unitGroup, groupIndex === groups.length - 1 && styles.unitGroupLast]}>
-    <Pressable onPress={() => onOpenUnit(group)} accessibilityRole="button" accessibilityLabel={`View ${group.subject} ${group.code} unit results`} style={styles.unitGroupHeading}>
-      <View style={styles.unitGroupLabel}><Text style={styles.unitGroupSubject}>{group.subject.toUpperCase()}</Text><Text style={styles.unitGroupCode}>{group.code}</Text></View>
+    <Pressable onPress={() => onOpenUnit(group)} accessibilityRole="button" accessibilityLabel={`View ${group.title} results`} style={styles.unitGroupHeading}>
+      <View style={styles.unitGroupLabel}><Text style={styles.unitGroupSubject}>ASSESSMENT PERIOD</Text><Text style={styles.unitGroupCode}>{group.assessments.length} {group.assessments.length === 1 ? 'result' : 'results'}</Text></View>
       <Text style={styles.unitGroupTitle}>{group.title}</Text>
-      {group.unassigned ? <Text style={styles.unitGroupNote}>The centre hasn’t linked a syllabus unit to this result yet.</Text> : null}
+      {group.termNumber === null ? <Text style={styles.unitGroupNote}>The centre hasn’t assigned this result to a term yet.</Text> : null}
     </Pressable>
     {group.assessments.map((assessment, index) => <AssessmentRow key={assessment.id} assessment={assessment} learnerName={learnerName} expanded={expandedAssessment === assessment.id} onPress={() => onToggle(assessment.id)} last={index === group.assessments.length - 1} />)}
   </View>)}</>;
@@ -434,23 +444,43 @@ function ReportError({ onRetry, title = 'Reports couldn’t load', copy = 'Check
 
 function initials(name: string): string { return name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase(); }
 
-function groupAssessmentsByUnit(assessments: ReportAssessment[]) {
-  const groups = new Map<string, { key: string; subject: string; code: string; title: string; unassigned: boolean; assessments: ReportAssessment[] }>();
+function groupAssessmentsByTerm(assessments: ReportAssessment[]) {
+  const groups = new Map<string, TermAssessmentGroup>();
   for (const assessment of assessments) {
-    const unassigned = assessment.unitGroupKey === null;
-    const key = `${assessment.subject.toLowerCase()}:${assessment.unitGroupKey ?? 'unassigned'}`;
-    const group = groups.get(key) ?? {
-      key,
-      subject: assessment.subject,
-      code: unassigned ? 'UNIT NOT ASSIGNED' : `UNIT ${assessment.unitCode ?? ''}`.trim(),
-      title: unassigned ? 'Syllabus unit to be confirmed' : assessment.unitTitle ?? 'Unit details unavailable',
-      unassigned,
-      assessments: [],
-    };
+    const key = `term-${assessment.termNumber ?? 'unassigned'}`;
+    const group = groups.get(key) ?? { key, termNumber: assessment.termNumber, title: assessment.termNumber === null ? 'Term not assigned' : `Term ${assessment.termNumber}`, assessments: [] };
     group.assessments.push(assessment);
     groups.set(key, group);
   }
-  return [...groups.values()];
+  return [...groups.values()].sort((left, right) => {
+    if (left.termNumber === null) return 1;
+    if (right.termNumber === null) return -1;
+    return left.termNumber - right.termNumber;
+  });
+}
+
+function TermPicker({ selectedTerm, open, onToggle, onSelect }: { selectedTerm: number | null; open: boolean; onToggle: () => void; onSelect: (term: number | null) => void }) {
+  const choices: Array<{ label: string; value: number | null }> = [
+    { label: 'All terms', value: null },
+    { label: 'Term 1', value: 1 },
+    { label: 'Term 2', value: 2 },
+    { label: 'Term 3', value: 3 },
+    { label: 'Term 4', value: 4 },
+  ];
+  const label = selectedTerm === null ? 'All terms' : `Term ${selectedTerm}`;
+  return <View style={styles.termPickerWrap}>
+    <Pressable onPress={onToggle} style={styles.termPickerButton} accessibilityRole="button" accessibilityLabel={`Assessment term: ${label}. ${open ? 'Close' : 'Choose'} term`} accessibilityState={{ expanded: open }}>
+      <View><Text style={styles.termPickerEyebrow}>SHOW RESULTS FOR</Text><Text style={styles.termPickerLabel}>{label}</Text></View>
+      <ChevronDown size={17} color={colors.primaryDark} style={open ? { transform: [{ rotate: '180deg' }] } : undefined} />
+    </Pressable>
+    {open ? <View style={styles.termPickerOptions}>{choices.map((choice) => {
+      const selected = choice.value === selectedTerm;
+      return <Pressable key={choice.label} onPress={() => onSelect(choice.value)} style={[styles.termPickerOption, selected && styles.termPickerOptionActive]} accessibilityRole="button" accessibilityState={{ selected }}>
+        <Text style={[styles.termPickerOptionLabel, selected && styles.termPickerOptionLabelActive]}>{choice.label}</Text>
+        {selected ? <Check size={15} color={colors.primaryDark} /> : null}
+      </Pressable>;
+    })}</View> : null}
+  </View>;
 }
 
 function getAssessmentMomentum(assessments: ReportAssessment[]) {
@@ -543,7 +573,7 @@ const styles = StyleSheet.create({
   attendanceCard: { position: 'relative', overflow: 'hidden', backgroundColor: colors.hero, borderRadius: 24, padding: 18, minHeight: 146, marginBottom: 12 }, attendanceCopy: { maxWidth: '78%' }, attendanceIcon: { position: 'absolute', right: 16, top: 16, width: 42, height: 42, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }, attendanceDetail: { color: '#E1E7F3', fontSize: 11, lineHeight: 16, marginTop: 3 }, attendanceSource: { color: '#C4D0E7', fontSize: 9, marginTop: 10 },
   statsRow: { flexDirection: 'row', gap: 10, marginBottom: 23 }, statCard: { flex: 1, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 17, padding: 12 }, statIcon: { width: 29, height: 29, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginBottom: 9 }, statLabel: { color: colors.muted, fontSize: 8, letterSpacing: 0.6, fontWeight: '800' }, statValue: { color: colors.ink, fontWeight: '800', fontSize: 24, letterSpacing: -0.8, marginTop: 4 }, statDetail: { color: colors.muted, fontSize: 10, marginTop: 3 },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 11, marginTop: 7 }, sectionIcon: { width: 34, height: 34, borderRadius: 12, backgroundColor: colors.primaryTint, alignItems: 'center', justifyContent: 'center' }, sectionHeadingCopy: { flex: 1 }, sectionTitle: { ...typeScale.sectionTitle, color: colors.ink }, sectionSubtitle: { ...typeScale.caption, color: colors.muted, marginTop: 3 }, smallCount: { color: colors.muted, fontSize: 11, fontWeight: '700' }, subjectCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 20, paddingHorizontal: 14, paddingTop: 2, marginBottom: 22 }, subjectRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 11, paddingVertical: 13, borderBottomColor: '#ECEAE3', borderBottomWidth: 1 }, subjectRowLast: { borderBottomWidth: 0 }, subjectMark: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }, mathGlyph: { color: colors.primaryDark, fontSize: 18, fontWeight: '800' }, subjectContent: { flex: 1 }, subjectTitleLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, subjectName: { color: colors.ink, fontSize: 13, fontWeight: '800' }, subjectPct: { color: colors.primaryDark, fontSize: 13, fontWeight: '800' }, progressTrack: { height: 7, backgroundColor: '#E9EAF0', borderRadius: 99, overflow: 'hidden', marginTop: 8 }, progressFill: { height: '100%', backgroundColor: colors.primary, borderRadius: 99 }, subjectMeta: { flexDirection: 'row', justifyContent: 'space-between', gap: 7, marginTop: 6 }, unitCount: { color: colors.muted, fontSize: 10 }, currentUnit: { flex: 1, color: colors.muted, fontSize: 10, textAlign: 'right' }, sourceNote: { color: colors.muted, fontSize: 10, lineHeight: 15, marginTop: 1, marginBottom: 12 },
-  filterRow: { flexDirection: 'row', gap: 7, marginBottom: 9 }, filter: { minWidth: 52, alignItems: 'center', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }, filterActive: { borderColor: colors.primaryDark, backgroundColor: colors.primaryDark }, filterLabel: { color: colors.muted, fontSize: 10, fontWeight: '700' }, filterLabelActive: { color: '#fff' }, resultsCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 19, paddingHorizontal: 13, marginBottom: 22 }, unitGroup: { paddingTop: 4, paddingBottom: 3, borderBottomWidth: 1, borderBottomColor: '#ECEAE3' }, unitGroupLast: { borderBottomWidth: 0 }, unitGroupHeading: { paddingTop: 10, paddingBottom: 3 }, unitGroupLabel: { flexDirection: 'row', alignItems: 'center', gap: 7 }, unitGroupSubject: { color: colors.muted, fontSize: 8, letterSpacing: 0.7, fontWeight: '800' }, unitGroupCode: { color: colors.primaryDark, fontSize: 8, fontWeight: '800' }, unitGroupTitle: { color: colors.ink, fontSize: 13, lineHeight: 17, fontWeight: '800', marginTop: 3 }, unitGroupNote: { color: colors.muted, fontSize: 9, lineHeight: 13, marginTop: 3 }, assessmentWrap: { borderBottomWidth: 1, borderBottomColor: '#ECEAE3' }, assessmentLast: { borderBottomWidth: 0 }, assessmentRow: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 12 }, assessmentDate: { width: 36, height: 40, borderRadius: 11, backgroundColor: '#F3F2EC', alignItems: 'center', justifyContent: 'center' }, assessmentMonth: { color: colors.muted, fontSize: 8, fontWeight: '800', letterSpacing: 0.4 }, assessmentDay: { color: colors.ink, fontSize: 15, fontWeight: '800', marginTop: 1 }, assessmentInfo: { flex: 1 }, assessmentSubject: { color: colors.ink, fontSize: 11, fontWeight: '800' }, assessmentTitle: { color: colors.ink, fontSize: 12, lineHeight: 16, fontWeight: '700' }, assessmentKind: { color: colors.primaryDark, fontSize: 9, fontWeight: '700', marginTop: 3 }, assessmentScore: { alignItems: 'flex-end' }, assessmentMark: { color: colors.ink, fontSize: 14, fontWeight: '800' }, assessmentOutOf: { color: colors.muted, fontSize: 9, fontWeight: '600' }, deltaPill: { borderRadius: 99, paddingHorizontal: 5, paddingVertical: 2, marginTop: 3 }, deltaUp: { backgroundColor: colors.positiveTint }, deltaDown: { backgroundColor: colors.absentTint }, deltaText: { fontSize: 8, fontWeight: '800' }, deltaTextUp: { color: colors.positive }, deltaTextDown: { color: colors.absent }, assessmentDetail: { backgroundColor: '#F7F7F2', borderRadius: 12, padding: 10, marginBottom: 11 }, detailDate: { fontSize: 9, color: colors.muted }, detailContext: { color: colors.ink, fontSize: 10, fontWeight: '700', marginTop: 4 }, detailTrack: { position: 'relative', height: 6, backgroundColor: '#E3E5E8', borderRadius: 99, marginTop: 9, marginBottom: 7 }, detailChildFill: { height: 6, backgroundColor: colors.primary, borderRadius: 99 }, detailBatchMarker: { position: 'absolute', width: 2, height: 11, top: -2.5, backgroundColor: colors.caution }, detailCaveat: { color: colors.muted, fontSize: 8 }, viewResults: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 42 }, viewResultsText: { color: colors.primaryDark, fontSize: 11, fontWeight: '800' }, noFilterResults: { color: colors.muted, textAlign: 'center', paddingVertical: 20, fontSize: 11 },
+  filterRow: { flexDirection: 'row', gap: 7, marginBottom: 9 }, filter: { minWidth: 52, alignItems: 'center', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }, filterActive: { borderColor: colors.primaryDark, backgroundColor: colors.primaryDark }, filterLabel: { color: colors.muted, fontSize: 10, fontWeight: '700' }, filterLabelActive: { color: '#fff' }, termPickerWrap: { marginBottom: 10, zIndex: 2 }, termPickerButton: { minHeight: 53, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 13, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }, termPickerEyebrow: { color: colors.muted, fontSize: 8, letterSpacing: 0.7, fontWeight: '800' }, termPickerLabel: { color: colors.ink, fontSize: 12, fontWeight: '800', marginTop: 3 }, termPickerOptions: { marginTop: 5, padding: 5, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }, termPickerOption: { minHeight: 39, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, borderRadius: 10 }, termPickerOptionActive: { backgroundColor: colors.primaryTint }, termPickerOptionLabel: { color: colors.ink, fontSize: 11, fontWeight: '600' }, termPickerOptionLabelActive: { color: colors.primaryDark, fontWeight: '800' }, resultsCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 19, paddingHorizontal: 13, marginBottom: 22 }, unitGroup: { paddingTop: 4, paddingBottom: 3, borderBottomWidth: 1, borderBottomColor: '#ECEAE3' }, unitGroupLast: { borderBottomWidth: 0 }, unitGroupHeading: { paddingTop: 10, paddingBottom: 3 }, unitGroupLabel: { flexDirection: 'row', alignItems: 'center', gap: 7 }, unitGroupSubject: { color: colors.muted, fontSize: 8, letterSpacing: 0.7, fontWeight: '800' }, unitGroupCode: { color: colors.primaryDark, fontSize: 8, fontWeight: '800' }, unitGroupTitle: { color: colors.ink, fontSize: 13, lineHeight: 17, fontWeight: '800', marginTop: 3 }, unitGroupNote: { color: colors.muted, fontSize: 9, lineHeight: 13, marginTop: 3 }, assessmentWrap: { borderBottomWidth: 1, borderBottomColor: '#ECEAE3' }, assessmentLast: { borderBottomWidth: 0 }, assessmentRow: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 12 }, assessmentDate: { width: 36, height: 40, borderRadius: 11, backgroundColor: '#F3F2EC', alignItems: 'center', justifyContent: 'center' }, assessmentMonth: { color: colors.muted, fontSize: 8, fontWeight: '800', letterSpacing: 0.4 }, assessmentDay: { color: colors.ink, fontSize: 15, fontWeight: '800', marginTop: 1 }, assessmentInfo: { flex: 1 }, assessmentSubject: { color: colors.ink, fontSize: 11, fontWeight: '800' }, assessmentTitle: { color: colors.ink, fontSize: 12, lineHeight: 16, fontWeight: '700' }, assessmentKind: { color: colors.primaryDark, fontSize: 9, fontWeight: '700', marginTop: 3 }, assessmentScore: { alignItems: 'flex-end' }, assessmentMark: { color: colors.ink, fontSize: 14, fontWeight: '800' }, assessmentOutOf: { color: colors.muted, fontSize: 9, fontWeight: '600' }, deltaPill: { borderRadius: 99, paddingHorizontal: 5, paddingVertical: 2, marginTop: 3 }, deltaUp: { backgroundColor: colors.positiveTint }, deltaDown: { backgroundColor: colors.absentTint }, deltaText: { fontSize: 8, fontWeight: '800' }, deltaTextUp: { color: colors.positive }, deltaTextDown: { color: colors.absent }, assessmentDetail: { backgroundColor: '#F7F7F2', borderRadius: 12, padding: 10, marginBottom: 11 }, detailDate: { fontSize: 9, color: colors.muted }, detailContext: { color: colors.ink, fontSize: 10, fontWeight: '700', marginTop: 4 }, detailTrack: { position: 'relative', height: 6, backgroundColor: '#E3E5E8', borderRadius: 99, marginTop: 9, marginBottom: 7 }, detailChildFill: { height: 6, backgroundColor: colors.primary, borderRadius: 99 }, detailBatchMarker: { position: 'absolute', width: 2, height: 11, top: -2.5, backgroundColor: colors.caution }, detailCaveat: { color: colors.muted, fontSize: 8 }, viewResults: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 42 }, viewResultsText: { color: colors.primaryDark, fontSize: 11, fontWeight: '800' }, noFilterResults: { color: colors.muted, textAlign: 'center', paddingVertical: 20, fontSize: 11 },
   moreButton: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 2 }, moreText: { color: colors.primaryDark, fontSize: 10, fontWeight: '700' }, notesList: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 18, paddingHorizontal: 14, marginBottom: 18 }, noteRow: { flexDirection: 'row', gap: 10, paddingVertical: 12, borderBottomColor: '#ECEAE3', borderBottomWidth: 1 }, noteDot: { width: 6, borderRadius: 4, alignSelf: 'stretch' }, noteBody: { flex: 1 }, noteHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, noteTag: { fontSize: 9, fontWeight: '800' }, noteDate: { fontSize: 9, color: colors.muted }, noteMessage: { fontSize: 11, color: colors.ink, lineHeight: 17, marginTop: 5 }, emptyCard: { flexDirection: 'row', gap: 11, alignItems: 'flex-start', padding: 14, borderRadius: 17, borderColor: colors.line, borderWidth: 1, backgroundColor: colors.surface, marginBottom: 19 }, emptyIcon: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryTint, borderRadius: 11 }, emptyCopy: { flex: 1 }, emptyTitle: { color: colors.ink, fontSize: 11, fontWeight: '800' }, emptyDescription: { color: colors.muted, fontSize: 10, lineHeight: 15, marginTop: 4 }, inlineNotice: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 15, borderWidth: 1, borderColor: '#E8D9BE', backgroundColor: colors.cautionTint, marginVertical: 8 }, noticeText: { flex: 1 }, noticeTitle: { color: colors.ink, fontSize: 11, fontWeight: '800' }, noticeCopy: { color: colors.muted, fontSize: 10, lineHeight: 14, marginTop: 3 },
   diaryLink: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, borderRadius: 15, backgroundColor: '#E9EDFC', marginBottom: 11 }, diaryLinkText: { color: colors.primaryDark, fontSize: 11, fontWeight: '800' }, footerNote: { color: colors.muted, fontSize: 9, lineHeight: 13, textAlign: 'center', marginHorizontal: 18, marginBottom: 8 }, refreshNote: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }, refreshText: { color: colors.muted, fontSize: 10 }, loadingPage: { flex: 1, backgroundColor: colors.canvas, alignItems: 'center', justifyContent: 'center', padding: 28 }, loadingText: { color: colors.muted, fontSize: 12, marginTop: 12 }, errorIcon: { width: 46, height: 46, borderRadius: 15, backgroundColor: colors.primaryTint, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }, errorTitle: { color: colors.ink, fontSize: 18, fontWeight: '800', textAlign: 'center' }, errorCopy: { color: colors.muted, fontSize: 12, lineHeight: 18, textAlign: 'center', maxWidth: 290, marginTop: 7 }, retryButton: { minHeight: 42, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.primaryDark, borderRadius: 13, marginTop: 17 }, retryText: { color: '#fff', fontSize: 11, fontWeight: '800' },
   modalRoot: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(22, 31, 27, 0.38)' }, pickerSheet: { borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 30, backgroundColor: colors.canvas }, pickerHandle: { width: 38, height: 4, borderRadius: 2, backgroundColor: '#D1D0C8', alignSelf: 'center', marginBottom: 17 }, pickerTitle: { color: colors.ink, fontSize: 18, fontWeight: '800' }, pickerCopy: { color: colors.muted, fontSize: 11, marginTop: 4, marginBottom: 12 }, pickerRow: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 11, borderRadius: 14, backgroundColor: colors.surface, marginTop: 7 }, pickerAvatar: { width: 38, height: 38, borderRadius: 13, backgroundColor: colors.primaryTint, alignItems: 'center', justifyContent: 'center' }, pickerLearner: { flex: 1 },

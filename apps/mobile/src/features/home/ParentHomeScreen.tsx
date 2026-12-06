@@ -35,6 +35,7 @@ import { SyllabusDetailSheet } from './SyllabusDetailSheet';
 import { countAttendance, statusForDay, statusLabel } from './attendance-utils';
 import { dateKey, greetingFor, shortDateLabel, weekDays } from './home-date';
 import type { DayStatus, HomeSession, ParentAnnouncement, ParentLearner, ParentRemark, ParentSyllabusProgress } from './home-types';
+import { getSyllabusPercent } from './syllabus-math';
 import { useParentHome } from './use-parent-home';
 import { colors, motion, radii, spacing } from '@/design/tokens';
 import { useSession } from '@/providers/SessionProvider';
@@ -620,21 +621,22 @@ function TodaySessionCard({ session }: { session: HomeSession }) {
 }
 
 function SyllabusProgressCard({ subject }: { subject: ParentSyllabusProgress }) {
+  const percent = getSyllabusPercent(subject.completedUnits, subject.totalUnits);
   return (
     <View style={styles.syllabusCard}>
       <View style={styles.syllabusHeader}>
         <View style={styles.syllabusSubjectIcon}><BookOpenText size={16} color={colors.primaryDark} strokeWidth={1.8} /></View>
         <Text style={styles.syllabusSubject} numberOfLines={1}>{subject.subjectName}</Text>
-        <Text style={styles.syllabusPercent}>{subject.percentComplete}%</Text>
+        <Text style={styles.syllabusPercent}>{percent === null ? '—' : `${percent}%`}</Text>
       </View>
       <View
         accessible
         accessibilityRole="progressbar"
         accessibilityLabel={`${subject.subjectName} syllabus coverage`}
-        accessibilityValue={{ min: 0, max: 100, now: subject.percentComplete, text: `${subject.percentComplete}% complete` }}
+        accessibilityValue={{ min: 0, max: 100, now: percent ?? 0, text: percent === null ? 'Progress unavailable' : `${percent}% complete` }}
         style={styles.syllabusTrack}
       >
-        <View style={[styles.syllabusFill, { width: `${subject.percentComplete}%` }]} />
+        <View style={[styles.syllabusFill, { width: `${percent ?? 0}%` }]} />
       </View>
       <View style={styles.syllabusDetails}>
         <Text style={styles.syllabusCount}>{subject.completedUnits} of {subject.totalUnits} units covered</Text>

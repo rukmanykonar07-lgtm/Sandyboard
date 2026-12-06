@@ -4,6 +4,7 @@ export type ReportAssessment = {
   unitGroupKey: string | null;
   unitCode: string | null;
   unitTitle: string | null;
+  termNumber: 1 | 2 | 3 | 4 | null;
   title: string;
   kind: 'test' | 'exam';
   date: string;

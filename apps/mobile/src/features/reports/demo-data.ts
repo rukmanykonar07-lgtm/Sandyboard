@@ -30,12 +30,12 @@ export function percentage(score: number, outOf: number) {
 
 export function createDemoAssessments(now = new Date(), learnerId?: string): DemoAssessment[] {
   const records = [
-    { daysAgo: 84, subject: 'Mathematics', unitGroupKey: 'demo-unit-math-2-1', unitCode: '2.1', unitTitle: 'Algebraic expressions', title: 'Unit check', kind: 'Test' as const, outOf: 40, scores: { aayan: 25, isha: 23, kabir: 30, meera: 27, rohan: 29, mira: 29 }, miraPeers: [28, 30, 27, 31] },
-    { daysAgo: 58, subject: 'Science', unitGroupKey: 'demo-unit-science-3', unitCode: '3', unitTitle: 'Light and reflection', title: 'Concept check', kind: 'Test' as const, outOf: 40, scores: { aayan: 34, isha: 32, kabir: 29, meera: 31, rohan: 30, mira: 32 }, miraPeers: [33, 30, 29, 31] },
-    { daysAgo: 22, subject: 'Mathematics', unitGroupKey: 'demo-unit-math-2-2', unitCode: '2.2', unitTitle: 'Polynomials', title: 'Unit check', kind: 'Test' as const, outOf: 40, scores: { aayan: 31, isha: 28, kabir: 32, meera: 30, rohan: 29, mira: 31 }, miraPeers: [30, 32, 34, 29] },
-    { daysAgo: 7, subject: 'Science', unitGroupKey: 'demo-unit-science-4', unitCode: '4', unitTitle: 'Living systems', title: 'Term assessment', kind: 'Exam' as const, outOf: 40, scores: { aayan: 32, isha: 35, kabir: 33, meera: 30, rohan: 32, mira: 33 }, miraPeers: [32, 36, 31, 35] },
-    { daysAgo: 1, subject: 'English', unitGroupKey: 'demo-unit-english-5', unitCode: '5', unitTitle: 'Reading and inference', title: 'Reading assessment', kind: 'Exam' as const, outOf: 50, scores: { aayan: 37, isha: 39, kabir: 35, meera: 41, rohan: 38, mira: 40 }, miraPeers: [39, 41, 38, 37] },
-    { daysAgo: 0, subject: 'Mathematics', unitGroupKey: 'demo-unit-math-2-2', unitCode: '2.2', unitTitle: 'Polynomials', title: 'Chapter check', kind: 'Test' as const, outOf: 40, scores: { aayan: 36, isha: 33, kabir: 32, meera: 34, rohan: 31, mira: 35 }, miraPeers: [34, 36, 32, 35] },
+    { daysAgo: 84, termNumber: 1 as const, subject: 'Mathematics', unitGroupKey: 'demo-unit-math-2-1', unitCode: '2.1', unitTitle: 'Algebraic expressions', title: 'Unit check', kind: 'Test' as const, outOf: 40, scores: { aayan: 25, isha: 23, kabir: 30, meera: 27, rohan: 29, mira: 29 }, miraPeers: [28, 30, 27, 31] },
+    { daysAgo: 58, termNumber: 1 as const, subject: 'Science', unitGroupKey: 'demo-unit-science-3', unitCode: '3', unitTitle: 'Light and reflection', title: 'Concept check', kind: 'Test' as const, outOf: 40, scores: { aayan: 34, isha: 32, kabir: 29, meera: 31, rohan: 30, mira: 32 }, miraPeers: [33, 30, 29, 31] },
+    { daysAgo: 22, termNumber: 2 as const, subject: 'Mathematics', unitGroupKey: 'demo-unit-math-2-2', unitCode: '2.2', unitTitle: 'Polynomials', title: 'Unit check', kind: 'Test' as const, outOf: 40, scores: { aayan: 31, isha: 28, kabir: 32, meera: 30, rohan: 29, mira: 31 }, miraPeers: [30, 32, 34, 29] },
+    { daysAgo: 7, termNumber: 2 as const, subject: 'Science', unitGroupKey: 'demo-unit-science-4', unitCode: '4', unitTitle: 'Living systems', title: 'Term assessment', kind: 'Exam' as const, outOf: 40, scores: { aayan: 32, isha: 35, kabir: 33, meera: 30, rohan: 32, mira: 33 }, miraPeers: [32, 36, 31, 35] },
+    { daysAgo: 1, termNumber: 3 as const, subject: 'English', unitGroupKey: 'demo-unit-english-5', unitCode: '5', unitTitle: 'Reading and inference', title: 'Reading assessment', kind: 'Exam' as const, outOf: 50, scores: { aayan: 37, isha: 39, kabir: 35, meera: 41, rohan: 38, mira: 40 }, miraPeers: [39, 41, 38, 37] },
+    { daysAgo: 0, termNumber: 3 as const, subject: 'Mathematics', unitGroupKey: 'demo-unit-math-2-2', unitCode: '2.2', unitTitle: 'Polynomials', title: 'Chapter check', kind: 'Test' as const, outOf: 40, scores: { aayan: 36, isha: 33, kabir: 32, meera: 34, rohan: 31, mira: 35 }, miraPeers: [34, 36, 32, 35] },
   ];
 
   const base = records.map((record, index) => {
@@ -52,6 +52,7 @@ export function createDemoAssessments(now = new Date(), learnerId?: string): Dem
       unitGroupKey: record.unitGroupKey,
       unitCode: record.unitCode,
       unitTitle: record.unitTitle,
+      termNumber: record.termNumber,
       title: record.title,
       kind: record.kind.toLowerCase() as 'test' | 'exam',
       date: dateKey(date),

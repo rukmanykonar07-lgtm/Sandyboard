@@ -135,9 +135,9 @@ export function ParentFeesScreen() {
         </Animated.View>
 
         <Animated.View entering={entrance(75)} style={styles.intro}>
-          <Text style={styles.title} accessibilityRole="header">Fees, made clear.</Text>
+          <Text style={styles.title} accessibilityRole="header">Fees</Text>
           <Text style={styles.eyebrow}>BILLING & RECEIPTS</Text>
-          <Text style={styles.subtitle}>See what’s been billed, what’s paid, and what still needs attention.</Text>
+          <Text style={styles.subtitle}>See what you need to pay, when it’s due, and your receipts.</Text>
         </Animated.View>
 
         <Animated.View entering={entrance(115)}>
@@ -151,9 +151,9 @@ export function ParentFeesScreen() {
         {feeQuery.isError && !ledger ? <InlineNotice title="Billing records didn’t load" copy="Your other app sections are still available. Try again when your connection is back." onRetry={() => void feeQuery.refetch()} /> : null}
 
         {ledger ? <>
-          <Animated.View entering={entrance(155)} style={styles.balanceCard}>
+          <Animated.View entering={entrance(155)} style={[styles.balanceCard, primaryTotals.balance > 0 && styles.balanceCardDue]}>
             <View style={styles.balanceTop}>
-              <View><Text style={styles.balanceLabel}>CURRENT BALANCE</Text><Text style={styles.balanceAmount}>{formatMoney(primaryTotals.balance, primaryTotals.currency)}</Text></View>
+              <View><Text style={styles.balanceLabel}>{primaryTotals.balance > 0 ? 'TO PAY' : 'BALANCE'}</Text><Text style={styles.balanceAmount}>{formatMoney(primaryTotals.balance, primaryTotals.currency)}</Text></View>
               <View style={styles.balanceIcon}><WalletCards size={22} color="#E5ECFF" /></View>
             </View>
             <Text style={styles.balanceCaption}>
@@ -166,13 +166,13 @@ export function ParentFeesScreen() {
           <Animated.View entering={entrance(195)} style={styles.summaryRow}>
             <SummaryMetric label="BILLED" value={formatMoney(primaryTotals.billed, primaryTotals.currency)} tone="blue" />
             <SummaryMetric label="PAID" value={formatMoney(primaryTotals.paid, primaryTotals.currency)} tone="green" />
-            <SummaryMetric label="REMAINING" value={formatMoney(primaryTotals.balance, primaryTotals.currency)} tone="amber" />
+            <SummaryMetric label="TO PAY" value={formatMoney(primaryTotals.balance, primaryTotals.currency)} tone="red" />
           </Animated.View>
 
           {ledger.invoices.length === 0 ? <EmptyFees /> : null}
 
           {ledger.invoices.length > 0 ? <>
-            <SectionHeading title="Quarterly fee schedule" detail="Billing periods, due dates and receipts" icon={<CalendarClock size={17} color={colors.primaryDark} />} />
+            <SectionHeading title="Quarterly fees" detail="Amounts, due dates and receipts" icon={<CalendarClock size={17} color={colors.primaryDark} />} />
             {ledger.invoices.slice().sort((a, b) => b.periodEnd.localeCompare(a.periodEnd)).map((invoice, index) => {
               const state = invoiceStates.get(invoice.id)!;
               const invoicePayments = paymentEvents.filter((payment) => payment.invoiceId === invoice.id);
@@ -274,8 +274,8 @@ function LearnerOption({ learner, selected, onPress }: { learner: ParentLearner;
   </Pressable>;
 }
 
-function SummaryMetric({ label, value, tone }: { label: string; value: string; tone: 'blue' | 'green' | 'amber' }) {
-  return <View style={styles.metricCard}><Text style={styles.metricLabel}>{label}</Text><Text style={[styles.metricValue, tone === 'green' ? styles.metricGreen : tone === 'amber' ? styles.metricAmber : null]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text></View>;
+function SummaryMetric({ label, value, tone }: { label: string; value: string; tone: 'blue' | 'green' | 'amber' | 'red' }) {
+  return <View style={styles.metricCard}><Text style={styles.metricLabel}>{label}</Text><Text style={[styles.metricValue, tone === 'green' ? styles.metricGreen : tone === 'amber' ? styles.metricAmber : tone === 'red' ? styles.metricRed : null]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text></View>;
 }
 
 function SectionHeading({ title, detail, icon }: { title: string; detail: string; icon: React.ReactNode }) {
@@ -420,7 +420,7 @@ const styles = StyleSheet.create({
   switchChild: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 12, paddingHorizontal: 9, backgroundColor: '#EEF1FA' },
   switchChildText: { color: colors.primaryDark, fontSize: 10, fontWeight: '800' },
   refreshNote: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }, refreshText: { color: colors.muted, fontSize: 10 },
-  balanceCard: { borderRadius: 24, padding: 18, backgroundColor: colors.hero, marginBottom: 11 },
+  balanceCard: { borderRadius: 24, padding: 18, backgroundColor: colors.hero, marginBottom: 11 }, balanceCardDue: { backgroundColor: '#A83F45' },
   balanceTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   balanceLabel: { color: '#C9D6F5', fontSize: 9, fontWeight: '800', letterSpacing: 1 },
   balanceAmount: { color: colors.white, fontSize: 34, lineHeight: 41, fontWeight: '800', letterSpacing: -1, marginTop: 6 },
@@ -432,7 +432,7 @@ const styles = StyleSheet.create({
   summaryRow: { flexDirection: 'row', gap: 9, marginBottom: 21 },
   metricCard: { flex: 1, minWidth: 0, minHeight: 75, justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 10, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   metricLabel: { color: colors.muted, fontSize: 8, letterSpacing: 0.65, fontWeight: '800' },
-  metricValue: { color: colors.primaryDark, fontSize: 14, fontWeight: '800', marginTop: 6 }, metricGreen: { color: colors.positive }, metricAmber: { color: colors.caution },
+  metricValue: { color: colors.primaryDark, fontSize: 14, fontWeight: '800', marginTop: 6 }, metricGreen: { color: colors.positive }, metricAmber: { color: colors.caution }, metricRed: { color: '#A83F45' },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4, marginBottom: 10 },
   sectionIcon: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cautionTint },
   sectionCopy: { flex: 1 }, sectionTitle: { ...typeScale.sectionTitle, color: colors.ink }, sectionDetail: { color: colors.muted, fontSize: 10, lineHeight: 14, marginTop: 2 },

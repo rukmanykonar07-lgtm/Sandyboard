@@ -1,4 +1,5 @@
 import type { ParentSyllabusProgress } from './home-types';
+import { getSyllabusPercent } from './syllabus-math';
 
 export type SyllabusUnitForSummary = {
   id: string;
@@ -16,6 +17,8 @@ export function summarizeSyllabusUnits(
   if (units.length === 0) return null;
 
   const completedUnits = units.filter((unit) => unit.status === 'completed').length;
+  const percentComplete = getSyllabusPercent(completedUnits, units.length);
+  if (percentComplete === null) return null;
   const inProgressUnit = units.find((unit) => unit.status === 'in_progress');
   const currentUnit = inProgressUnit
     ? [inProgressUnit.unit_code, inProgressUnit.title].filter(Boolean).join(' · ')
@@ -26,7 +29,7 @@ export function summarizeSyllabusUnits(
     subjectName,
     completedUnits,
     totalUnits: units.length,
-    percentComplete: Math.round((completedUnits / units.length) * 100),
+    percentComplete,
     currentUnit,
     completedUnitDates: units
       .flatMap((unit) => unit.status === 'completed' && unit.completed_on ? [unit.completed_on] : [])

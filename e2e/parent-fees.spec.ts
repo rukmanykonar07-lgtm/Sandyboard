@@ -26,8 +26,9 @@ test('parent can review the fee ledger and request more time', async ({ page }) 
   await page.getByRole('button', { name: 'Open sample parent account' }).click();
   await page.getByRole('tab', { name: 'Fees tab' }).click();
 
-  await expect(page.getByText('Fees, made clear.')).toBeVisible();
-  await expect(page.getByText('Quarterly fee schedule')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Fees', exact: true })).toBeVisible();
+  await expect(page.getByText('Quarterly fees')).toBeVisible();
+  await expect(page.getByText('TO PAY', { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/₹3,250/).first()).toBeVisible();
   await expect(page.getByText(/₹500 payment awaiting confirmation/)).toBeVisible();
   await expect(page.getByText('Online payment isn’t enabled yet')).toBeVisible();

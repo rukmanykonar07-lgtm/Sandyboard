@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { summarizeSyllabusUnits } from '../apps/mobile/src/features/home/syllabus-utils';
+import { getSyllabusPercent, summarizeSyllabusProgress } from '../apps/mobile/src/features/home/syllabus-math';
 
 test('syllabus coverage counts completed units and shows the current unit separately', () => {
   const summary = summarizeSyllabusUnits('math', 'Mathematics', [
@@ -18,6 +19,12 @@ test('syllabus coverage counts completed units and shows the current unit separa
     completedUnitDates: ['2026-12-02'],
   });
   expect(summarizeSyllabusUnits('empty', 'English', [])).toBeNull();
+  expect(getSyllabusPercent(7, 12)).toBe(58);
+  expect(getSyllabusPercent(12, 12)).toBe(100);
+  expect(getSyllabusPercent(13, 12)).toBeNull();
+  expect(getSyllabusPercent(0, 0)).toBeNull();
+  expect(summarizeSyllabusProgress([{ completedUnits: 7, totalUnits: 12 }, { completedUnits: 6, totalUnits: 10 }, { completedUnits: 5, totalUnits: 9 }]))
+    .toEqual({ completedUnits: 18, totalUnits: 31, percent: 58 });
 });
 
 test('parent can review a learner’s weekly and monthly attendance', async ({ page }) => {

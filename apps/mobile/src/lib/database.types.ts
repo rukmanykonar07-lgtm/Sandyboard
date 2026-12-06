@@ -872,6 +872,10 @@ export type Database = {
         Args: { _learner_id: string }
         Returns: { assessment_id: string; unit_code: string | null; unit_title: string | null }[]
       }
+      get_parent_assessment_terms: {
+        Args: { _learner_id: string }
+        Returns: { assessment_id: string; term_number: number | null }[]
+      }
     }
     Enums: {
       announcement_audience: "all" | "guardians" | "teachers"
