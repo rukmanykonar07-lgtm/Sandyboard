@@ -17,19 +17,19 @@ export function createDemoFeeLedger(learnerId: string, now = new Date()): Parent
     title,
     amountDueMinor: rupees(amount),
     currency: 'INR',
-    periodStart: dateKey(new Date(now.getFullYear(), now.getMonth() + periodOffset, 1, 12)),
-    periodEnd: dateKey(new Date(now.getFullYear(), now.getMonth() + periodOffset + 1, 0, 12)),
+    periodStart: quarterBounds(now, periodOffset).start,
+    periodEnd: quarterBounds(now, periodOffset).end,
     dueDate: dateKey(addDays(now, dueOffset)),
     note,
     createdAt: `${dateKey(addDays(now, periodOffset < 0 ? periodOffset : -10))}T09:00:00.000Z`,
   });
   const invoices = mira ? [
-    invoice('demo-mira-fee-dec', 'SB-2026-1217', 'December tuition', 3200, 10, 0, 'December class tuition.'),
-    invoice('demo-mira-fee-nov', 'SB-2026-1113', 'November tuition', 3200, -20, -1, null),
+    invoice('demo-mira-fee-dec', 'SB-2026-1217', 'Quarter 4 tuition', 3200, 10, 0, 'October–December class tuition.'),
+    invoice('demo-mira-fee-nov', 'SB-2026-1113', 'Quarter 3 tuition', 3200, -20, -3, 'July–September class tuition.'),
   ] : [
-    invoice('demo-aayan-fee-dec', 'SB-2026-1214', 'December tuition', 4500, 4, 0, 'Monthly tuition for Grade 10 · Batch B.'),
-    invoice('demo-aayan-fee-lab', 'SB-2026-1118', 'Lab materials', 750, -6, -1, 'Science practical materials for this term.'),
-    invoice('demo-aayan-fee-nov', 'SB-2026-1109', 'November tuition', 4500, -27, -1, null),
+    invoice('demo-aayan-fee-dec', 'SB-2026-1214', 'Quarter 4 tuition', 4500, 4, 0, 'October–December tuition for Grade 10 · Batch B.'),
+    invoice('demo-aayan-fee-lab', 'SB-2026-1118', 'Quarter 4 lab materials', 750, -6, 0, 'Science practical materials for this term.'),
+    invoice('demo-aayan-fee-nov', 'SB-2026-1109', 'Quarter 3 tuition', 4500, -27, -3, 'July–September tuition.'),
   ];
 
   const payments: FeePaymentEvent[] = mira ? [
@@ -42,4 +42,15 @@ export function createDemoFeeLedger(learnerId: string, now = new Date()): Parent
 
   const extensionRequests: FeeExtensionRequest[] = [];
   return { invoices, payments, extensionRequests, fetchedAt: now.toISOString() };
+}
+
+function quarterBounds(now: Date, monthOffset: number) {
+  const shiftedMonth = now.getMonth() + monthOffset;
+  const year = now.getFullYear() + Math.floor(shiftedMonth / 12);
+  const month = ((shiftedMonth % 12) + 12) % 12;
+  const firstQuarterMonth = Math.floor(month / 3) * 3;
+  return {
+    start: dateKey(new Date(year, firstQuarterMonth, 1, 12)),
+    end: dateKey(new Date(year, firstQuarterMonth + 3, 0, 12)),
+  };
 }

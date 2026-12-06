@@ -267,7 +267,7 @@ export function ParentHomeScreen() {
             <Text style={styles.sectionTitle}>Recent remarks</Text>
             <Text style={styles.sectionEyebrow}>A NOTE FROM THE TEACHER</Text>
           </View>
-          <Pressable onPress={() => router.push('/(parent)/reports')} style={styles.textLink} accessibilityRole="button">
+          <Pressable onPress={() => router.push({ pathname: '/(parent)/reports', params: { open: 'remarks' } })} style={styles.textLink} accessibilityRole="button" accessibilityLabel="Open full teacher remarks list">
             <Text style={styles.textLinkLabel}>All notes</Text><ChevronRight size={16} color={colors.primaryDark} />
           </Pressable>
         </Animated.View>

@@ -13,6 +13,7 @@ test('parent can compare progress and inspect assessment results', async ({ page
   await expect(page.getByText('75%', { exact: true })).toBeVisible();
   await expect(page.getByText('81%', { exact: true })).toBeVisible();
   await expect(page.getByText('18 of 31 units')).toBeVisible();
+  await expect(page.getByText('Syllabus progress', { exact: true })).toBeVisible();
   await expect(page.getByText('UNIT 2.2', { exact: true })).toBeVisible();
   await expect(page.getByText('Aayan 78%', { exact: true })).toHaveCount(0);
 
@@ -24,6 +25,11 @@ test('parent can compare progress and inspect assessment results', async ({ page
   await expect(page.getByText('Aayan’s score 74% · batch average 76%')).toBeVisible();
 
   await page.getByRole('button', { name: 'All', exact: true }).click();
+  await page.getByRole('button', { name: /View Mathematics UNIT 2\.2 unit results/ }).click();
+  const unitSheet = page.getByRole('dialog', { name: 'Mathematics results' });
+  await expect(unitSheet).toBeVisible();
+  await expect(unitSheet.getByRole('button', { name: 'Mathematics, Unit check, scored 31 out of 40' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close details' }).click();
   await page.getByRole('button', { name: 'View all results' }).click();
   const resultsSheet = page.getByRole('dialog', { name: 'Assessment results' });
   await expect(resultsSheet).toBeVisible();
@@ -37,11 +43,6 @@ test('parent can compare progress and inspect assessment results', async ({ page
   await expect(pastResultsSheet).toBeVisible();
   await expect(page.getByText('+12 percentage points up')).toBeVisible();
   await expect(page.getByText('Aayan · Batch average 75% → 83%')).toBeVisible();
-  await page.getByRole('button', { name: 'Close details' }).click();
-
-  await page.getByRole('button', { name: /Mathematics, \d+% syllabus covered\. View progress details/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Subject progress' })).toBeVisible();
-  await expect(page.getByText('of this subject’s syllabus covered')).toBeVisible();
   await page.getByRole('button', { name: 'Close details' }).click();
 
   await expect(page.getByText('Aayan explained the last two algebra examples clearly and helped a classmate check their work.').first()).toBeVisible();

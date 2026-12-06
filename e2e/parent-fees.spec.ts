@@ -27,15 +27,23 @@ test('parent can review the fee ledger and request more time', async ({ page }) 
   await page.getByRole('tab', { name: 'Fees tab' }).click();
 
   await expect(page.getByText('Fees, made clear.')).toBeVisible();
+  await expect(page.getByText('Quarterly fee schedule')).toBeVisible();
   await expect(page.getByText(/₹3,250/).first()).toBeVisible();
   await expect(page.getByText(/₹500 payment awaiting confirmation/)).toBeVisible();
   await expect(page.getByText('Online payment isn’t enabled yet')).toBeVisible();
 
   await page.getByRole('button', { name: 'View SB-2026-1118 invoice details' }).click();
   const invoiceSheet = page.getByRole('dialog', { name: 'Invoice details' });
-  await expect(invoiceSheet.getByText('Lab materials', { exact: true })).toBeVisible();
+  await expect(invoiceSheet.getByText(/lab materials/i).first()).toBeVisible();
   await expect(invoiceSheet.getByText(/₹750/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Close details' }).click();
+
+  await page.getByRole('button', { name: 'View receipt SB-R-2611-032' }).last().click();
+  const receiptSheet = page.getByRole('dialog', { name: 'Payment receipt' });
+  await expect(receiptSheet.getByText('₹4,500')).toBeVisible();
+  await expect(receiptSheet.getByText('Paid on')).toBeVisible();
+  await expect(receiptSheet.getByText('Confirmed by centre')).toBeVisible();
+  await receiptSheet.getByRole('button', { name: 'Close receipt' }).click();
 
   await page.getByRole('button', { name: 'Request more time for SB-2026-1118' }).click();
   const requestSheet = page.getByRole('dialog', { name: 'Request more time' });

@@ -20,7 +20,6 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  CircleAlert,
   Clock3,
   FileText,
   Info,
@@ -61,6 +60,7 @@ export function ParentFeesScreen() {
   const [selectedLearnerId, setSelectedLearnerId] = useState<string | null>(null);
   const [learnerPickerOpen, setLearnerPickerOpen] = useState(false);
   const [activeSheet, setActiveSheet] = useState<{ kind: 'details' | 'request'; invoice: FeeInvoice } | null>(null);
+  const [selectedReceipt, setSelectedReceipt] = useState<FeePaymentEvent | null>(null);
   const [extensionDays, setExtensionDays] = useState<7 | 14>(7);
   const [requestNote, setRequestNote] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
@@ -171,17 +171,21 @@ export function ParentFeesScreen() {
 
           {ledger.invoices.length === 0 ? <EmptyFees /> : null}
 
-          {unpaidInvoices.length > 0 ? <>
-            <SectionHeading title="Needs attention" detail={`${unpaidInvoices.length} open ${unpaidInvoices.length === 1 ? 'invoice' : 'invoices'}`} icon={<CircleAlert size={17} color={colors.caution} />} />
-            {unpaidInvoices.map((invoice, index) => <Animated.View key={invoice.id} entering={entrance(230 + index * motion.stagger)}>
-              <InvoiceCard invoice={invoice} state={invoiceStates.get(invoice.id)!} onDetails={() => setActiveSheet({ kind: 'details', invoice })} onRequest={() => { setActiveSheet({ kind: 'request', invoice }); setActionError(null); setExtensionDays(7); }} />
-            </Animated.View>)}
+          {ledger.invoices.length > 0 ? <>
+            <SectionHeading title="Quarterly fee schedule" detail="Billing periods, due dates and receipts" icon={<CalendarClock size={17} color={colors.primaryDark} />} />
+            {ledger.invoices.slice().sort((a, b) => b.periodEnd.localeCompare(a.periodEnd)).map((invoice, index) => {
+              const state = invoiceStates.get(invoice.id)!;
+              const invoicePayments = paymentEvents.filter((payment) => payment.invoiceId === invoice.id);
+              return <Animated.View key={invoice.id} entering={entrance(230 + index * motion.stagger)}>
+                {state.balanceMinor > 0 ? <InvoiceCard invoice={invoice} state={state} onDetails={() => setActiveSheet({ kind: 'details', invoice })} onRequest={() => { setActiveSheet({ kind: 'request', invoice }); setActionError(null); setExtensionDays(7); }} /> : <PaidInvoiceCard invoice={invoice} state={state} payments={invoicePayments} onDetails={() => setActiveSheet({ kind: 'details', invoice })} onReceipt={(payment) => setSelectedReceipt(payment)} />}
+              </Animated.View>;
+            })}
           </> : null}
 
           {paymentEvents.length > 0 ? <>
             <SectionHeading title="Payment history" detail="Receipts from the centre" icon={<ReceiptText size={17} color={colors.primaryDark} />} />
             <View style={styles.historyCard}>
-              {paymentEvents.slice(0, 4).map((payment, index) => <PaymentRow key={payment.id} payment={payment} invoice={ledger.invoices.find((item) => item.id === payment.invoiceId) ?? null} last={index === Math.min(paymentEvents.length, 4) - 1} />)}
+              {paymentEvents.slice(0, 4).map((payment, index) => <PaymentRow key={payment.id} payment={payment} invoice={ledger.invoices.find((item) => item.id === payment.invoiceId) ?? null} last={index === Math.min(paymentEvents.length, 4) - 1} onViewReceipt={() => setSelectedReceipt(payment)} />)}
               {paymentEvents.length > 4 ? <Text style={styles.historyFootnote}>Showing the latest 4 settled payments.</Text> : null}
             </View>
           </> : null}
@@ -208,7 +212,7 @@ export function ParentFeesScreen() {
               <Pressable onPress={() => { setActiveSheet(null); setActionError(null); }} style={styles.sheetClose} accessibilityRole="button" accessibilityLabel="Close details"><X size={19} color={colors.ink} /></Pressable>
             </View>
             {activeSheet ? <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetBody}>
-              {activeSheet.kind === 'details' ? <InvoiceDetails invoice={activeSheet.invoice} ledger={ledger!} state={invoiceStates.get(activeSheet.invoice.id)!} /> : <>
+              {activeSheet.kind === 'details' ? <InvoiceDetails invoice={activeSheet.invoice} ledger={ledger!} state={invoiceStates.get(activeSheet.invoice.id)!} onViewReceipt={setSelectedReceipt} /> : <>
                 <Text style={styles.formIntro}>Choose a date you expect to be able to pay. The centre will review your request; it won’t change the invoice until it is approved.</Text>
                 <Text style={styles.formLabel}>REQUESTED DUE DATE</Text>
                 <View style={styles.extensionChoices}>
@@ -234,6 +238,9 @@ export function ParentFeesScreen() {
         </View>
       </Modal>
 
+      <Modal visible={selectedReceipt !== null} transparent animationType="slide" onRequestClose={() => setSelectedReceipt(null)} statusBarTranslucent>
+        <View style={styles.sheetBackdrop}><Pressable style={StyleSheet.absoluteFill} onPress={() => setSelectedReceipt(null)} accessibilityLabel="Close receipt" accessibilityRole="button" /><View style={styles.sheet} accessibilityRole="dialog" accessibilityLabel="Payment receipt"><View style={styles.grabber} /><View style={styles.sheetHeader}><View style={styles.sheetIcon}><ReceiptText size={19} color={colors.primaryDark} /></View><View style={styles.sheetHeaderCopy}><Text style={styles.sheetTitle}>Payment receipt</Text><Text style={styles.sheetSubtitle}>{selectedReceipt?.receiptNumber ?? 'Centre receipt'}</Text></View><Pressable onPress={() => setSelectedReceipt(null)} style={styles.sheetClose} accessibilityRole="button" accessibilityLabel="Close receipt"><X size={19} color={colors.ink} /></Pressable></View>{selectedReceipt ? <ScrollView contentContainerStyle={styles.sheetBody}><View style={styles.invoiceDetailHero}><Text style={styles.detailBalanceLabel}>AMOUNT RECEIVED</Text><Text style={styles.detailBalance}>{formatMoney(selectedReceipt.amountMinor, selectedReceipt.currency)}</Text><Text style={styles.detailDescription}>{selectedReceipt.receiptNumber ? `Receipt ${selectedReceipt.receiptNumber}` : 'Receipt reference not supplied by centre'}</Text></View><DetailLine label="Paid on" value={fullDateLabel((selectedReceipt.occurredAt ?? selectedReceipt.createdAt).slice(0, 10))} /><DetailLine label="Payment method" value={selectedReceipt.method === 'upi' ? 'UPI' : selectedReceipt.method === 'cash' ? 'Cash' : 'Bank transfer'} /><DetailLine label="Status" value="Confirmed by centre" /><Text style={styles.formFootnote}>This receipt reflects a settled payment recorded by the centre.</Text></ScrollView> : null}</View></View>
+      </Modal>
       <Modal visible={learnerPickerOpen} transparent animationType="fade" onRequestClose={() => setLearnerPickerOpen(false)}>
         <View style={styles.pickerBackdrop}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setLearnerPickerOpen(false)} accessibilityRole="button" accessibilityLabel="Close learner picker" />
@@ -300,17 +307,22 @@ function StatusPill({ label, overdue }: { label: string; overdue: boolean }) {
   return <View style={[styles.statusPill, overdue ? styles.statusPillOverdue : styles.statusPillDue]}><View style={[styles.statusDot, overdue ? styles.statusDotOverdue : styles.statusDotDue]} /><Text style={[styles.statusText, overdue ? styles.statusTextOverdue : styles.statusTextDue]}>{label}</Text></View>;
 }
 
-function PaymentRow({ payment, invoice, last }: { payment: FeePaymentEvent; invoice: FeeInvoice | null; last: boolean }) {
+function PaymentRow({ payment, invoice, last, onViewReceipt }: { payment: FeePaymentEvent; invoice: FeeInvoice | null; last: boolean; onViewReceipt?: () => void }) {
   const happenedAt = payment.occurredAt ?? payment.createdAt;
   const label = payment.kind === 'refund' ? 'Refund recorded' : payment.method === 'upi' ? 'Paid by UPI' : payment.method === 'cash' ? 'Cash payment' : 'Bank transfer';
   return <View style={[styles.paymentRow, last && styles.paymentRowLast]}>
     <View style={[styles.paymentIcon, payment.kind === 'refund' && styles.refundIcon]}>{payment.kind === 'refund' ? <ArrowDownLeft size={16} color={colors.caution} /> : payment.method === 'cash' ? <Banknote size={16} color={colors.positive} /> : <Check size={16} color={colors.positive} />}</View>
-    <View style={styles.paymentCopy}><Text style={styles.paymentTitle}>{label}</Text><Text style={styles.paymentMeta}>{invoice?.title ?? 'Fee invoice'} · {shortFeeDate(happenedAt.slice(0, 10))}</Text>{payment.receiptNumber ? <Text style={styles.receiptNumber}>Receipt {payment.receiptNumber}</Text> : null}</View>
+    <View style={styles.paymentCopy}><Text style={styles.paymentTitle}>{label}</Text><Text style={styles.paymentMeta}>{invoice?.title ?? 'Fee invoice'} · {shortFeeDate(happenedAt.slice(0, 10))}</Text>{payment.receiptNumber ? <Pressable onPress={onViewReceipt} accessibilityRole="button" accessibilityLabel={`View receipt ${payment.receiptNumber}`}><Text style={styles.receiptNumber}>View receipt · {payment.receiptNumber}</Text></Pressable> : null}</View>
     <Text style={[styles.paymentAmount, payment.kind === 'refund' && styles.refundAmount]}>{payment.kind === 'refund' ? '+' : '−'}{formatMoney(payment.amountMinor, payment.currency)}</Text>
   </View>;
 }
 
-function InvoiceDetails({ invoice, ledger, state }: { invoice: FeeInvoice; ledger: ParentFeeLedger; state: InvoiceState }) {
+function PaidInvoiceCard({ invoice, state, payments, onDetails, onReceipt }: { invoice: FeeInvoice; state: InvoiceState; payments: FeePaymentEvent[]; onDetails: () => void; onReceipt: (payment: FeePaymentEvent) => void }) {
+  const lastPaid = payments[0];
+  return <View style={styles.invoiceCard}><View style={styles.invoiceTop}><View style={[styles.invoiceIcon, { backgroundColor: colors.positiveTint }]}><Check size={18} color={colors.positive} /></View><View style={styles.invoiceHeading}><Text style={styles.invoiceTitle}>{invoice.title}</Text><Text style={styles.invoiceNumber}>{invoice.invoiceNumber} · {monthRange(invoice.periodStart, invoice.periodEnd)}</Text></View><StatusPill label="Paid" overdue={false} /></View><View style={styles.invoiceAmounts}><View><Text style={styles.invoiceBalanceLabel}>PAID IN FULL</Text><Text style={styles.invoiceBalance}>{formatMoney(state.paidMinor, invoice.currency)}</Text></View><Text style={styles.invoiceTotal}>due {shortFeeDate(invoice.dueDate)}</Text></View>{lastPaid ? <Text style={styles.invoicePaidText}>Paid {shortFeeDate((lastPaid.occurredAt ?? lastPaid.createdAt).slice(0, 10))}</Text> : null}<View style={styles.invoiceActions}><Pressable onPress={onDetails} style={styles.invoiceAction} accessibilityRole="button" accessibilityLabel={`View ${invoice.invoiceNumber} invoice details`}><Text style={styles.invoiceActionText}>Invoice details</Text><ChevronRight size={15} color={colors.primaryDark} /></Pressable>{lastPaid?.receiptNumber ? <Pressable onPress={() => onReceipt(lastPaid)} style={styles.graceAction} accessibilityRole="button" accessibilityLabel={`View receipt ${lastPaid.receiptNumber}`}><ReceiptText size={14} color={colors.primaryDark} /><Text style={styles.graceActionText}>View receipt</Text></Pressable> : null}</View></View>;
+}
+
+function InvoiceDetails({ invoice, ledger, state, onViewReceipt }: { invoice: FeeInvoice; ledger: ParentFeeLedger; state: InvoiceState; onViewReceipt: (payment: FeePaymentEvent) => void }) {
   const events = ledger.payments.filter((payment) => payment.invoiceId === invoice.id).slice().sort((left, right) => (right.occurredAt ?? right.createdAt).localeCompare(left.occurredAt ?? left.createdAt));
   return <>
     <View style={styles.invoiceDetailHero}><Text style={styles.detailBalanceLabel}>BALANCE REMAINING</Text><Text style={styles.detailBalance}>{formatMoney(state.balanceMinor, invoice.currency)}</Text><Text style={styles.detailDescription}>{invoice.title} · {monthRange(invoice.periodStart, invoice.periodEnd)}</Text></View>
@@ -322,7 +334,7 @@ function InvoiceDetails({ invoice, ledger, state }: { invoice: FeeInvoice; ledge
     {invoice.note ? <View style={styles.invoiceNote}><Text style={styles.invoiceNoteLabel}>CENTRE NOTE</Text><Text style={styles.invoiceNoteText}>{invoice.note}</Text></View> : null}
     {state.request ? <View style={styles.extensionSummary}><Text style={styles.extensionSummaryTitle}>{state.request.status === 'pending' ? 'Request waiting for review' : state.request.status === 'approved' ? 'More time approved' : 'Request not approved'}</Text><Text style={styles.extensionSummaryText}>Requested until {fullDateLabel(state.request.requestedDueDate)}{state.request.reviewNote ? ` · ${state.request.reviewNote}` : ''}</Text></View> : null}
     <Text style={styles.detailSectionTitle}>Payment activity</Text>
-    {events.length ? events.map((payment, index) => <PaymentRow key={payment.id} payment={payment} invoice={invoice} last={index === events.length - 1} />) : <Text style={styles.noPayments}>No payment has been recorded for this invoice.</Text>}
+    {events.length ? events.map((payment, index) => <PaymentRow key={payment.id} payment={payment} invoice={invoice} last={index === events.length - 1} onViewReceipt={() => onViewReceipt(payment)} />) : <Text style={styles.noPayments}>No payment has been recorded for this invoice.</Text>}
   </>;
 }
 

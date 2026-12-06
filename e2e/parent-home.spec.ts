@@ -89,3 +89,13 @@ test('parent can switch between linked siblings', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Currently showing Mira Sharma/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Currently showing Mira Sharma/ }).getByText('Grade 7 · Batch A', { exact: true })).toBeVisible();
 });
+
+test('home All notes opens the full remarks list', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open sample parent account' }).click();
+  await page.getByRole('button', { name: 'Open full teacher remarks list' }).click();
+  const remarksSheet = page.getByRole('dialog', { name: 'Teacher remarks' });
+  await expect(remarksSheet).toBeVisible();
+  await expect(remarksSheet.getByText('Aayan explained the last two algebra examples clearly and helped a classmate check their work.')).toBeVisible();
+  await expect(remarksSheet.getByText('Aayan stayed focused through the reading activity and supported his group discussion.')).toBeVisible();
+});
