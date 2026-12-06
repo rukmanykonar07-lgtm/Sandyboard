@@ -37,7 +37,7 @@ flowchart LR
 | Refine report results, remarks, syllabus coverage and quarterly fees | Parent reports, home labels, fee sample data and Playwright coverage | `f7743b9` — polish report detail views; `ceb0ad6` — refine parent reports and fee schedule |
 | Correct syllabus percentages, term grouping and shared syllabus detail view | Shared syllabus math and sheet, report term selector, Supabase term migration, E2E checks | `30cc3e4` — align syllabus progress and group results by term |
 | This request: fix period-bar scale, rename Home progress heading, distinguish remaining from overdue, improve receipt and add UPI handoff | `ParentHomeScreen.tsx`, `SyllabusDetailSheet.tsx`, `ParentFeesScreen.tsx`, parent E2E specs | `38f7687` — clarify fee states and payment flow |
-| Follow-up alignment: make the sample invoices match the requested ₹3,250 overdue and ₹3,500 upcoming balance | `demo-fees.ts`, fee E2E spec | Pending commit |
+| Follow-up alignment: make the sample invoices match the requested ₹3,250 overdue and ₹3,500 upcoming balance | `demo-fees.ts`, fee E2E spec | `b2c30f4` — align sample fees with overdue and upcoming states |
 
 ## Decisions and source of truth
 
@@ -51,4 +51,4 @@ flowchart LR
 
 For each user request, record a short request summary, affected files or services, validation performed, and resulting implementation commit hash. Keep user-message summaries concise and do not copy private credentials or personal data here. The entries above cover the user-facing commits currently in this repository; routine documentation-only edits are visible in Git history.
 
-Latest validation: `npm run verify:parent-web` passed type-checking and all 8 Playwright checks after commit `38f7687`; the follow-up sample-data alignment is being verified now.
+Latest validation: `npm run verify:parent-web` passed type-checking and all 8 Playwright checks after commit `b2c30f4`.
