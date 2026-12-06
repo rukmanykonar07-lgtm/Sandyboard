@@ -1,5 +1,17 @@
 import { addDays, dateKey, startOfWeek } from './home-date';
-import type { ParentHomeSnapshot } from './home-types';
+import type { ParentHomeSnapshot, ParentSyllabusTopic } from './home-types';
+
+function demoTopics(subject: string, total: number, completed: number, currentTopic: string, dates: string[]): ParentSyllabusTopic[] {
+  const names: Record<string, string[]> = {
+    Mathematics: ['Polynomials', 'Linear equations', 'Quadratic equations', 'Arithmetic progressions', 'Triangles', 'Coordinate geometry', 'Trigonometry', 'Probability', 'Statistics', 'Circles', 'Constructions', 'Mensuration'],
+    Science: ['Light and reflection', 'Refraction', 'The human eye', 'Electric current', 'Magnetic effects', 'Chemical reactions', 'Periodic classification', 'Carbon compounds', 'Life processes', 'Environmental management'],
+    English: ['Reading and inference', 'Grammar in context', 'Writing skills', 'Poetry analysis', 'Vocabulary', 'Comprehension', 'Story structure', 'Speaking skills', 'Editing'],
+  };
+  return Array.from({ length: total }, (_, index) => {
+    const status: ParentSyllabusTopic['status'] = index < completed ? 'completed' : index === completed ? 'in_progress' : 'planned';
+    return { id: `${subject.toLowerCase()}-topic-${index + 1}`, code: `${index + 1}`, title: status === 'in_progress' ? currentTopic : names[subject]?.[index] ?? `Topic ${index + 1}`, status, completedOn: status === 'completed' ? dates[index % dates.length] ?? null : null };
+  });
+}
 
 // Synthetic preview records only. The demo entry point is guarded by __DEV__;
 // these values are never inserted into the Sandyboard Supabase project.
@@ -112,6 +124,8 @@ export function createDemoHomeSnapshot(now = new Date()): ParentHomeSnapshot {
         percentComplete: 58,
         currentUnit: 'Polynomials · 2.2',
         completedUnitDates: [-65, -48, -31, -15, -9, -3, 0].map((offset) => dateKey(addDays(now, offset))),
+        topics: demoTopics('Mathematics', 12, 7, 'Polynomials', [-65, -48, -31, -15, -9, -3, 0].map((offset) => dateKey(addDays(now, offset)))),
+        termNumber: 1,
       },
       {
         id: `${learnerId}:demo-syllabus-science`,
@@ -121,6 +135,8 @@ export function createDemoHomeSnapshot(now = new Date()): ParentHomeSnapshot {
         percentComplete: 60,
         currentUnit: 'Light and reflection',
         completedUnitDates: [-55, -40, -26, -18, -4, -1].map((offset) => dateKey(addDays(now, offset))),
+        topics: demoTopics('Science', 10, 6, 'Light and reflection', [-55, -40, -26, -18, -4, -1].map((offset) => dateKey(addDays(now, offset)))),
+        termNumber: 1,
       },
       {
         id: `${learnerId}:demo-syllabus-english`,
@@ -130,6 +146,8 @@ export function createDemoHomeSnapshot(now = new Date()): ParentHomeSnapshot {
         percentComplete: 56,
         currentUnit: 'Reading and inference',
         completedUnitDates: [-42, -25, -10, -5, -2].map((offset) => dateKey(addDays(now, offset))),
+        topics: demoTopics('English', 9, 5, 'Reading and inference', [-42, -25, -10, -5, -2].map((offset) => dateKey(addDays(now, offset)))),
+        termNumber: 1,
       },
       {
         id: `${siblingId}:demo-syllabus-math`,
@@ -139,6 +157,8 @@ export function createDemoHomeSnapshot(now = new Date()): ParentHomeSnapshot {
         percentComplete: 60,
         currentUnit: 'Fractions and ratios',
         completedUnitDates: [-38, -29, -19, -12, -6, -2].map((offset) => dateKey(addDays(now, offset))),
+        topics: demoTopics('Mathematics', 10, 6, 'Fractions and ratios', [-38, -29, -19, -12, -6, -2].map((offset) => dateKey(addDays(now, offset)))),
+        termNumber: 1,
       },
       {
         id: `${siblingId}:demo-syllabus-science`,
@@ -148,6 +168,8 @@ export function createDemoHomeSnapshot(now = new Date()): ParentHomeSnapshot {
         percentComplete: 50,
         currentUnit: 'Plant life',
         completedUnitDates: [-40, -27, -17, -4].map((offset) => dateKey(addDays(now, offset))),
+        topics: demoTopics('Science', 8, 4, 'Plant life', [-40, -27, -17, -4].map((offset) => dateKey(addDays(now, offset)))),
+        termNumber: 1,
       },
       {
         id: `${siblingId}:demo-syllabus-english`,
@@ -157,6 +179,8 @@ export function createDemoHomeSnapshot(now = new Date()): ParentHomeSnapshot {
         percentComplete: 70,
         currentUnit: 'Story structure',
         completedUnitDates: [-45, -37, -30, -23, -16, -9, -1].map((offset) => dateKey(addDays(now, offset))),
+        topics: demoTopics('English', 10, 7, 'Story structure', [-45, -37, -30, -23, -16, -9, -1].map((offset) => dateKey(addDays(now, offset)))),
+        termNumber: 1,
       },
     ],
     unavailable: { sessions: false, remarks: false, announcements: false, syllabus: false },

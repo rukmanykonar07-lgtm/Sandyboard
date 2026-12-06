@@ -17,6 +17,12 @@ test('syllabus coverage counts completed units and shows the current unit separa
     percentComplete: 33,
     currentUnit: '2.2 · Polynomials practice',
     completedUnitDates: ['2026-12-02'],
+    topics: [
+      { id: '1', code: '2.1', title: 'Polynomials', status: 'completed', completedOn: '2026-12-02' },
+      { id: '2', code: '2.2', title: 'Polynomials practice', status: 'in_progress', completedOn: null },
+      { id: '3', code: '3.1', title: 'Linear equations', status: 'planned', completedOn: null },
+    ],
+    termNumber: null,
   });
   expect(summarizeSyllabusUnits('empty', 'English', [])).toBeNull();
   expect(getSyllabusPercent(7, 12)).toBe(58);
@@ -36,15 +42,21 @@ test('parent can review a learner’s weekly and monthly attendance', async ({ p
   await expect(page.getByText('WEEKLY ATTENDANCE')).toBeVisible();
   await expect(page.getByText('Syllabus progress', { exact: true })).toBeVisible();
   await expect(page.getByText('58%', { exact: true })).toBeVisible();
-  await expect(page.getByText('7 of 12 units covered')).toBeVisible();
+  await expect(page.getByText('7 of 12 topics covered')).toBeVisible();
 
   await page.getByRole('button', { name: 'View syllabus coverage details' }).click();
   const syllabusSheet = page.getByRole('dialog', { name: 'Syllabus coverage' });
   await expect(syllabusSheet).toBeVisible();
   await expect(syllabusSheet.getByText('18')).toBeVisible();
-  await expect(syllabusSheet.getByText('Units completed', { exact: true })).toBeVisible();
+  await expect(syllabusSheet.getByText('Recent coverage', { exact: true })).toBeVisible();
+  const mathRow = syllabusSheet.getByRole('button', { name: /Mathematics: 7 of 12 topics covered/ });
+  await expect(mathRow).toBeVisible();
+  await expect(syllabusSheet.getByRole('progressbar', { name: 'Mathematics: 7 of 12 topics covered overall, 58%' })).toBeVisible();
+  await mathRow.click();
+  await expect(syllabusSheet.getByText('Covered · 7')).toBeVisible();
+  await expect(syllabusSheet.getByText('To be covered · 4')).toBeVisible();
   await syllabusSheet.getByRole('tab', { name: 'Today' }).click();
-  await expect(syllabusSheet.getByText('1 unit', { exact: true })).toBeVisible();
+  await expect(syllabusSheet.getByText('1 recent', { exact: true })).toBeVisible();
   await syllabusSheet.getByRole('tab', { name: 'This month' }).click();
   await expect(syllabusSheet.getByRole('tab', { name: 'This month, selected' })).toBeVisible();
   await page.getByRole('button', { name: 'Close syllabus details' }).click();
@@ -71,8 +83,12 @@ test('parent can review a learner’s weekly and monthly attendance', async ({ p
   await expect(page.getByText('Absent', { exact: true }).last()).toBeVisible();
 
   await page.getByRole('button', { name: 'Close details' }).click();
+  await expect(page.getByRole('button', { name: /Centre updates, unread updates/ })).toBeVisible();
   await page.getByRole('button', { name: /Centre updates/ }).click();
   await expect(page.getByText('Parent–teacher check-in').last()).toBeVisible();
+  await expect(page.getByText('NEW · TAP WHEN READ')).toBeVisible();
+  await page.getByRole('button', { name: /Parent–teacher check-in\. Unread/ }).click();
+  await expect(page.getByRole('button', { name: /Centre updates, no unread updates/ })).toBeVisible();
   await page.getByRole('button', { name: 'Close announcements' }).click();
 });
 

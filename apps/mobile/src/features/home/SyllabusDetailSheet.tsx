@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/design/AppText';
-import { BookOpenCheck, CalendarDays, X } from 'lucide-react-native';
+import { BookOpenCheck, CalendarDays, Check, ChevronDown, CircleDashed, Clock3, X } from 'lucide-react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { colors } from '@/design/tokens';
 import { dateKey, shortDateLabel, startOfWeek } from './home-date';
@@ -16,6 +16,9 @@ const periods: Period[] = ['Today', 'This week', 'This month'];
 export function SyllabusDetailSheet({ visible, onClose, learner, subjects }: Props) {
   const reducedMotion = useReducedMotion();
   const [period, setPeriod] = useState<Period>('This week');
+  const [selectedTerm, setSelectedTerm] = useState<number | null>(null);
+  const [termPickerOpen, setTermPickerOpen] = useState(false);
+  const [expandedSubjectId, setExpandedSubjectId] = useState<string | null>(null);
   const now = new Date();
   const today = dateKey(now);
   const start = period === 'Today'
@@ -23,14 +26,17 @@ export function SyllabusDetailSheet({ visible, onClose, learner, subjects }: Pro
     : period === 'This week'
       ? dateKey(startOfWeek(now))
       : dateKey(new Date(now.getFullYear(), now.getMonth(), 1, 12));
-  const totals = summarizeSyllabusProgress(subjects);
+  const availableTerms = [...new Set(subjects.map((subject) => subject.termNumber).filter((term): term is 1 | 2 | 3 | 4 => term !== null))].sort();
+  const activeTerm = selectedTerm ?? availableTerms[0] ?? null;
+  const visibleSubjects = activeTerm === null ? subjects : subjects.filter((subject) => subject.termNumber === activeTerm);
+  const totals = summarizeSyllabusProgress(visibleSubjects);
   const totalUnits = totals.totalUnits;
   const completedUnits = totals.completedUnits;
   const coveredPercent = totals.percent;
-  const activity = useMemo(() => subjects.map((subject) => ({
+  const activity = useMemo(() => visibleSubjects.map((subject) => ({
     subject,
     count: subject.completedUnitDates.filter((date) => date >= start && date <= today).length,
-  })), [subjects, start, today]);
+  })), [visibleSubjects, start, today]);
   const activityTotal = activity.reduce((sum, item) => sum + item.count, 0);
   const maxCount = Math.max(0, ...activity.map((item) => item.count));
   const periodLabel = period === 'Today'
@@ -57,16 +63,23 @@ export function SyllabusDetailSheet({ visible, onClose, learner, subjects }: Pro
             <View style={styles.coverageCard}>
               <View style={styles.coverageText}>
                 <Text style={styles.coverageLabel}>COVERED SO FAR</Text>
-                <Text style={styles.coverageCount}>{completedUnits}<Text style={styles.coverageTotal}> / {totalUnits} units</Text></Text>
-                <Text style={styles.coverageHint}>Across {subjects.length} {subjects.length === 1 ? 'subject' : 'subjects'}</Text>
+                <Text style={styles.coverageCount}>{completedUnits}<Text style={styles.coverageTotal}> / {totalUnits} topics</Text></Text>
+                <Text style={styles.coverageHint}>{activeTerm ? `Term ${activeTerm} · ` : ''}Across {visibleSubjects.length} {visibleSubjects.length === 1 ? 'subject' : 'subjects'}</Text>
               </View>
               <View style={styles.percentBadge}><Text style={styles.percentValue}>{coveredPercent === null ? '—' : `${coveredPercent}%`}</Text><Text style={styles.percentLabel}>complete</Text></View>
             </View>
 
+            {availableTerms.length > 0 ? <View style={styles.termPickerWrap}>
+              <Pressable onPress={() => setTermPickerOpen((open) => !open)} style={styles.termPickerButton} accessibilityRole="button" accessibilityState={{ expanded: termPickerOpen }} accessibilityLabel={`Syllabus term: ${activeTerm ? `Term ${activeTerm}` : 'All terms'}`}>
+                <View><Text style={styles.termPickerEyebrow}>SHOW TERM SYLLABUS</Text><Text style={styles.termPickerLabel}>{activeTerm ? `Term ${activeTerm}` : 'All terms'}</Text></View><ChevronDown size={17} color={colors.primaryDark} />
+              </Pressable>
+              {termPickerOpen ? <View style={styles.termPickerOptions}>{availableTerms.map((term) => <Pressable key={term} onPress={() => { setSelectedTerm(term); setTermPickerOpen(false); setExpandedSubjectId(null); }} style={styles.termPickerOption} accessibilityRole="button" accessibilityState={{ selected: term === activeTerm }}><Text style={styles.termPickerOptionText}>Term {term}</Text>{term === activeTerm ? <Check size={16} color={colors.primaryDark} /> : null}</Pressable>)}</View> : null}
+            </View> : null}
+
             <View style={styles.activityHeading}>
               <View style={styles.activityIcon}><CalendarDays size={16} color={colors.primaryDark} /></View>
               <View style={styles.activityHeadingCopy}>
-                <Text style={styles.sectionTitle}>Units completed</Text>
+                <Text style={styles.sectionTitle}>Recent coverage</Text>
                 <Text style={styles.periodCaption}>{periodLabel}</Text>
               </View>
               <Text style={styles.activityTotal}>{activityTotal}</Text>
@@ -81,33 +94,46 @@ export function SyllabusDetailSheet({ visible, onClose, learner, subjects }: Pro
               })}
             </View>
 
-            {subjects.length ? <View style={styles.subjectList}>
+            {visibleSubjects.length ? <View style={styles.subjectList}>
               {activity.map(({ subject, count }, index) => {
-                const percent = getSyllabusPercent(count, subject.totalUnits) ?? 0;
+                const percent = getSyllabusPercent(subject.completedUnits, subject.totalUnits) ?? 0;
                 const barWidth = `${percent}%` as `${number}%`;
+                const expanded = expandedSubjectId === subject.id;
                 return <View key={subject.id} style={[styles.subjectRow, index === activity.length - 1 && styles.subjectRowLast]}>
-                  <View style={styles.subjectHeader}>
+                  <Pressable onPress={() => setExpandedSubjectId(expanded ? null : subject.id)} style={styles.subjectHeader} accessibilityRole="button" accessibilityState={{ expanded }} accessibilityLabel={`${subject.subjectName}: ${subject.completedUnits} of ${subject.totalUnits} topics covered. ${expanded ? 'Hide' : 'View'} topics`}>
                     <View style={styles.subjectCopy}>
                       <Text style={styles.subjectName}>{subject.subjectName}</Text>
-                      <Text style={styles.subjectMeta}>{subject.completedUnits} of {subject.totalUnits} covered overall</Text>
+                      <Text style={styles.subjectMeta}>{subject.completedUnits} of {subject.totalUnits} topics covered</Text>
                     </View>
-                    <View style={styles.activityValue}><Text style={styles.subjectActivity}>{count} {count === 1 ? 'unit' : 'units'}</Text><Text style={styles.activityPercent}>{percent}%</Text></View>
-                  </View>
-                  <View style={styles.track} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: Math.max(subject.totalUnits, 1), now: Math.min(count, subject.totalUnits) }} accessibilityLabel={`${subject.subjectName}: ${count} of ${subject.totalUnits} total units completed ${period.toLowerCase()}, ${percent}%`}>
+                    <View style={styles.activityValue}><Text style={styles.subjectActivity}>{percent}%</Text><Text style={styles.activityPercent}>{count} recent</Text></View>
+                  </Pressable>
+                  <View style={styles.track} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: Math.max(subject.totalUnits, 1), now: Math.min(subject.completedUnits, subject.totalUnits) }} accessibilityLabel={`${subject.subjectName}: ${subject.completedUnits} of ${subject.totalUnits} topics covered overall, ${percent}%`}>
                     <View style={[styles.fill, { width: barWidth }]} />
                   </View>
-                  {subject.currentUnit ? <Text style={styles.currentUnit}>Now: {subject.currentUnit}</Text> : null}
+                  {subject.currentUnit ? <Text style={styles.currentUnit}>In progress · {subject.currentUnit}</Text> : null}
+                  {expanded ? <View style={styles.topicGroups}>
+                    <TopicGroup title="Covered" icon={<Check size={13} color="#087B57" />} topics={subject.topics.filter((topic) => topic.status === 'completed')} tone="covered" />
+                    <TopicGroup title="In progress" icon={<Clock3 size={13} color={colors.primaryDark} />} topics={subject.topics.filter((topic) => topic.status === 'in_progress')} tone="active" />
+                    <TopicGroup title="To be covered" icon={<CircleDashed size={13} color={colors.muted} />} topics={subject.topics.filter((topic) => topic.status === 'planned')} tone="planned" />
+                  </View> : null}
                 </View>;
               })}
-            </View> : <View style={styles.emptyState}><BookOpenCheck size={20} color={colors.primaryDark} /><Text style={styles.emptyTitle}>No subject plan has been shared</Text><Text style={styles.emptyCopy}>Completed units will appear here when the centre publishes its syllabus.</Text></View>}
+            </View> : <View style={styles.emptyState}><BookOpenCheck size={20} color={colors.primaryDark} /><Text style={styles.emptyTitle}>No subject plan has been shared</Text><Text style={styles.emptyCopy}>Covered topics will appear here when teachers publish a term syllabus.</Text></View>}
 
-            {subjects.length && activityTotal === 0 ? <View style={styles.noActivity}><Text style={styles.noActivityTitle}>No units marked complete {period.toLowerCase()}</Text><Text style={styles.noActivityCopy}>The overall coverage above still includes units completed earlier.</Text></View> : null}
-            <Text style={styles.sourceNote}>Each bar shows units completed in this period as a share of that subject’s total units. Overall coverage includes units completed earlier.</Text>
+            {visibleSubjects.length && activityTotal === 0 ? <View style={styles.noActivity}><Text style={styles.noActivityTitle}>No new topics marked complete {period.toLowerCase()}</Text><Text style={styles.noActivityCopy}>The bars show overall syllabus coverage and include topics covered earlier.</Text></View> : null}
+            <Text style={styles.sourceNote}>Coverage = distinct completed topics ÷ topics selected for this term. “Recent” counts topics completed during the selected period.</Text>
           </ScrollView>
         </View>
       </View>
     </Modal>
   );
+}
+
+function TopicGroup({ title, icon, topics, tone }: { title: string; icon: ReactNode; topics: ParentSyllabusProgress['topics']; tone: 'covered' | 'active' | 'planned' }) {
+  return <View style={styles.topicGroup}>
+    <View style={styles.topicGroupHeading}>{icon}<Text style={styles.topicGroupTitle}>{title} · {topics.length}</Text></View>
+    {topics.length ? topics.map((topic) => <View key={topic.id} style={styles.topicRow}><Text style={styles.topicCode}>{topic.code ?? '•'}</Text><View style={styles.topicCopy}><Text style={styles.topicTitle}>{topic.title}</Text>{topic.completedOn && tone === 'covered' ? <Text style={styles.topicDate}>Completed {shortDateLabel(topic.completedOn)}</Text> : null}</View></View>) : <Text style={styles.topicEmpty}>No topics in this group yet</Text>}
+  </View>;
 }
 
 const styles = StyleSheet.create({
@@ -135,6 +161,8 @@ const styles = StyleSheet.create({
   periodText: { color: colors.muted, fontSize: 11, fontWeight: '700' }, periodTextActive: { color: colors.primaryDark, fontWeight: '800' },
   subjectList: { backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14 },
   subjectRow: { paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#E9EAF0' }, subjectRowLast: { borderBottomWidth: 0 },
+  termPickerWrap: { marginBottom: 10 }, termPickerButton: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 13, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }, termPickerEyebrow: { color: colors.muted, fontSize: 8, letterSpacing: 0.7, fontWeight: '800' }, termPickerLabel: { color: colors.ink, fontSize: 12, fontWeight: '800', marginTop: 3 }, termPickerOptions: { marginTop: 5, padding: 5, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }, termPickerOption: { minHeight: 39, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10 }, termPickerOptionText: { color: colors.ink, fontSize: 11, fontWeight: '700' },
+  topicGroups: { marginTop: 12, gap: 12 }, topicGroup: { padding: 10, borderRadius: 13, backgroundColor: '#F7F8FC' }, topicGroupHeading: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }, topicGroupTitle: { color: colors.ink, fontSize: 10, fontWeight: '800' }, topicRow: { minHeight: 35, flexDirection: 'row', alignItems: 'flex-start', gap: 9, paddingVertical: 5, borderTopWidth: 1, borderTopColor: '#EAECF2' }, topicCode: { width: 25, color: colors.primaryDark, fontSize: 9, fontWeight: '800' }, topicCopy: { flex: 1 }, topicTitle: { color: colors.ink, fontSize: 10, lineHeight: 14, fontWeight: '600' }, topicDate: { color: colors.muted, fontSize: 8, marginTop: 2 }, topicEmpty: { color: colors.muted, fontSize: 9, paddingTop: 5 },
   subjectHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 }, subjectCopy: { flex: 1 }, subjectName: { color: colors.ink, fontSize: 14, fontWeight: '800' }, subjectMeta: { color: colors.muted, fontSize: 11, marginTop: 3 },
   activityValue: { alignItems: 'flex-end' }, subjectActivity: { color: colors.primaryDark, fontSize: 12, fontWeight: '800' }, activityPercent: { color: colors.muted, fontSize: 9, fontWeight: '700', marginTop: 2 }, track: { height: 8, borderRadius: 99, backgroundColor: '#E5EAF5', overflow: 'hidden', marginTop: 10 }, fill: { height: '100%', borderRadius: 99, backgroundColor: '#3975E8' },
   currentUnit: { color: colors.primaryDark, fontSize: 11, marginTop: 7 },

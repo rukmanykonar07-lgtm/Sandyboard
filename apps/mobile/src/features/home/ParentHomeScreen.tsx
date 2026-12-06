@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -28,7 +28,7 @@ import {
   X,
 } from 'lucide-react-native';
 import Svg, { Circle, G } from 'react-native-svg';
-import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
+import Animated, { cancelAnimation, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
 import { AttendanceDetailSheet } from './AttendanceDetailSheet';
 import { SyllabusDetailSheet } from './SyllabusDetailSheet';
@@ -51,12 +51,23 @@ export function ParentHomeScreen() {
   const [syllabusOpen, setSyllabusOpen] = useState(false);
   const [learnerPickerOpen, setLearnerPickerOpen] = useState(false);
   const [announcementsOpen, setAnnouncementsOpen] = useState(false);
+  const [readAnnouncementIds, setReadAnnouncementIds] = useState<string[]>([]);
   const [accountOpen, setAccountOpen] = useState(false);
 
   const learner = useMemo(() => {
     if (!data?.learners.length) return null;
     return data.learners.find((item) => item.id === selectedLearnerId) ?? data.learners[0];
   }, [data?.learners, selectedLearnerId]);
+  const learnerAnnouncementsForBell = data?.announcements.filter((item) => item.organizationId === learner?.organizationId) ?? [];
+  const hasUnreadAnnouncements = learnerAnnouncementsForBell.some((item) => !readAnnouncementIds.includes(item.id));
+  const bellRotation = useSharedValue(0);
+  const bellMotionStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${bellRotation.value}deg` }] }));
+  useEffect(() => {
+    if (!hasUnreadAnnouncements || reducedMotion) { cancelAnimation(bellRotation); bellRotation.value = 0; return; }
+    bellRotation.value = withRepeat(withSequence(withTiming(-14, { duration: 90 }), withTiming(14, { duration: 90 }), withTiming(-10, { duration: 80 }), withTiming(0, { duration: 80 }), withDelay(1300, withTiming(0, { duration: 1 }))), 30, false);
+    const stop = setTimeout(() => { cancelAnimation(bellRotation); bellRotation.value = 0; }, 90_000);
+    return () => { clearTimeout(stop); cancelAnimation(bellRotation); };
+  }, [hasUnreadAnnouncements, reducedMotion, bellRotation]);
 
   if (isLoading && !data) {
     return <LoadingHome />;
@@ -134,10 +145,10 @@ export function ParentHomeScreen() {
               onPress={() => setAnnouncementsOpen(true)}
               style={styles.iconButton}
               accessibilityRole="button"
-              accessibilityLabel={`Centre updates, ${learnerAnnouncements.length} available`}
+              accessibilityLabel={`Centre updates, ${hasUnreadAnnouncements ? 'unread updates' : 'no unread updates'}, ${learnerAnnouncements.length} available`}
             >
-              <Bell size={20} color={colors.ink} strokeWidth={1.9} />
-              {learnerAnnouncements.length > 0 ? <View style={styles.notificationDot} /> : null}
+              <Animated.View style={bellMotionStyle}><Bell size={20} color={hasUnreadAnnouncements ? colors.absent : colors.ink} strokeWidth={1.9} /></Animated.View>
+              {hasUnreadAnnouncements ? <View style={styles.notificationDot} /> : null}
             </Pressable>
             <Pressable onPress={() => setAccountOpen(true)} style={styles.avatarButton} accessibilityRole="button" accessibilityLabel="Open account options">
               <CircleUserRound size={21} color={colors.primaryDark} strokeWidth={1.8} />
@@ -259,7 +270,7 @@ export function ParentHomeScreen() {
           <EmptyCard
             icon={<BookOpenText size={18} color={colors.primaryDark} />}
             title="Syllabus progress is not available yet"
-            copy="When your centre shares its subject plan, completed units will appear here."
+            copy="When teachers publish the term plan, completed topics will appear here."
           />
         )}
 
@@ -339,6 +350,8 @@ export function ParentHomeScreen() {
       <AnnouncementsSheet
         visible={announcementsOpen}
         announcements={learnerAnnouncements}
+        readIds={readAnnouncementIds}
+        onRead={(id) => setReadAnnouncementIds((current) => current.includes(id) ? current : [...current, id])}
         unavailable={data.unavailable.announcements}
         onClose={() => setAnnouncementsOpen(false)}
         onRetry={() => void refetch()}
@@ -639,7 +652,7 @@ function SyllabusProgressCard({ subject }: { subject: ParentSyllabusProgress }) 
         <View style={[styles.syllabusFill, { width: `${percent ?? 0}%` }]} />
       </View>
       <View style={styles.syllabusDetails}>
-        <Text style={styles.syllabusCount}>{subject.completedUnits} of {subject.totalUnits} units covered</Text>
+        <Text style={styles.syllabusCount}>{subject.completedUnits} of {subject.totalUnits} topics covered</Text>
         {subject.currentUnit ? <Text style={styles.syllabusCurrent} numberOfLines={1}>Now: {subject.currentUnit}</Text> : null}
       </View>
     </View>
@@ -814,12 +827,16 @@ function LearnerPicker({
 function AnnouncementsSheet({
   visible,
   announcements,
+  readIds,
+  onRead,
   unavailable,
   onClose,
   onRetry,
 }: {
   visible: boolean;
   announcements: ParentAnnouncement[];
+  readIds: string[];
+  onRead: (id: string) => void;
   unavailable: boolean;
   onClose: () => void;
   onRetry: () => void;
@@ -838,11 +855,11 @@ function AnnouncementsSheet({
             <FeedUnavailable onRetry={onRetry} />
           ) : announcements.length ? (
             announcements.map((announcement) => (
-              <View key={announcement.id} style={styles.announcementListItem}>
-                <Text style={styles.announcementDate}>{shortDateLabel(announcement.publishedAt.slice(0, 10))}</Text>
+              <Pressable key={announcement.id} onPress={() => onRead(announcement.id)} style={[styles.announcementListItem, !readIds.includes(announcement.id) && styles.announcementUnread]} accessibilityRole="button" accessibilityState={{ selected: readIds.includes(announcement.id) }} accessibilityLabel={`${announcement.title}. ${readIds.includes(announcement.id) ? 'Read' : 'Unread; tap to mark read'}`}>
+                <View style={styles.announcementReadHeader}><Text style={styles.announcementDate}>{shortDateLabel(announcement.publishedAt.slice(0, 10))}</Text>{readIds.includes(announcement.id) ? <Text style={styles.announcementReadLabel}>READ</Text> : <Text style={styles.announcementUnreadLabel}>NEW · TAP WHEN READ</Text>}</View>
                 <Text style={styles.announcementTitle}>{announcement.title}</Text>
                 <Text style={styles.announcementCopy}>{announcement.body}</Text>
-              </View>
+              </Pressable>
             ))
           ) : (
             <EmptyCard icon={<Bell size={18} color={colors.primaryDark} />} title="No new announcements" copy="Updates from your centre will stay here until you’ve seen them." />
@@ -1054,4 +1071,5 @@ const styles = StyleSheet.create({
   signOutButton: { minHeight: 49, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, paddingHorizontal: 13, backgroundColor: colors.absentTint, marginTop: 15 },
   signOutButtonText: { color: colors.absent, fontSize: 14, fontWeight: '700' },
   announcementListItem: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 16, padding: 14, marginBottom: 9 },
+  announcementUnread: { borderColor: '#E1A7A9', backgroundColor: '#FFF8F8' }, announcementReadHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, announcementReadLabel: { color: colors.muted, fontSize: 8, letterSpacing: 0.5, fontWeight: '800' }, announcementUnreadLabel: { color: colors.absent, fontSize: 8, letterSpacing: 0.4, fontWeight: '800' },
 });

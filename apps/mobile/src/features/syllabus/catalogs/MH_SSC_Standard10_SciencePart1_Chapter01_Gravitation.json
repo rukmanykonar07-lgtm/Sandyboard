@@ -1,0 +1,695 @@
+{
+  "schema_version": "1.0.0",
+  "dataset_id": "mhb_ssc_std10_science_part1_en_ch01_gravitation",
+  "status": "draft_verified_against_textbook_structure",
+  "source": {
+    "publisher": "Maharashtra State Bureau of Textbook Production and Curriculum Research (Balbharati)",
+    "board": "Maharashtra State Board (SSC)",
+    "standard": 10,
+    "subject_book": "Science and Technology Part 1",
+    "medium": "English",
+    "edition": "First edition 2018; reprint 2022",
+    "chapter_number": 1,
+    "chapter_title": "Gravitation",
+    "official_pdf": "https://books.ebalbharati.in/pdfs/1003000265.pdf",
+    "source_note": "Topic headings and concepts are structured from the textbook. Diary phrases are illustrative matching aliases, not official textbook wording. The seven outline items are the textbook chapter outline; the 17 topic records are a proposed app-tracking breakdown, not official numbered topics. Topic 17 (gravitational waves) appears in a “Do you know?” callout and is supplementary."
+  },
+  "curriculum": {
+    "standard_id": "MH_SSC_10",
+    "book_id": "MH_SSC_10_SCIENCE_TECH_PART1_EN",
+    "subject_id": "SCIENCE_PHYSICS",
+    "subject_display_name": "Physics (within Science and Technology Part 1)",
+    "chapter_id": "MH_SSC_10_SCI1_CH01",
+    "chapter_display_name": "Gravitation",
+    "chapter_outline_from_textbook": [
+      "Gravitation",
+      "Kepler's laws",
+      "Acceleration due to the gravitational force of the Earth",
+      "Free fall",
+      "Circular motion and centripetal force",
+      "Newton's universal law of gravitation",
+      "Escape velocity"
+    ]
+  },
+  "tracking_policy": {
+    "unit_of_progress": "atomic_learning_topic",
+    "progress_formula": "count(distinct covered topic IDs in published term syllabus) / count(distinct topic IDs in published term syllabus) * 100",
+    "default_completion_rule": "A topic is covered only after a high-confidence diary match or explicit teacher confirmation.",
+    "partial_coverage_rule": "Partial teaching does not mark the whole topic covered unless the teacher confirms completion.",
+    "deduplication_rule": "A topic can contribute at most once to a term's covered count, regardless of the number of diary entries.",
+    "revision_rule": "Revision, recap, homework, assessment, and question-practice entries do not create new coverage by themselves.",
+    "term_scope_rule": "Only topics selected in the currently published subject-term syllabus are included in that term's denominator.",
+    "important": "Do not treat the illustrative diary aliases as exhaustive or as proof that a topic was taught."
+  },
+  "topics": [
+    {
+      "topic_id": "MH10_PHY_CH01_T01",
+      "canonical_name": "Concept of gravitation",
+      "textbook_section": "1.1 Concept of the gravitational force and the gravitational force between the earth and the moon",
+      "concepts": [
+        "Gravitational attraction between objects",
+        "Earth's attraction on an object",
+        "Direction of gravitational force towards Earth's centre",
+        "Gravitational force between Earth and Moon",
+        "Universal nature of gravitation"
+      ],
+      "diary_aliases": [
+        "introduction to gravitation",
+        "meaning of gravitation",
+        "gravitational force explained",
+        "Earth attracts objects",
+        "gravity between Earth and Moon",
+        "Newton's apple example"
+      ],
+      "key_terms": [
+        "gravitation",
+        "gravitational force",
+        "Earth",
+        "Moon",
+        "Newton"
+      ],
+      "formulas": [],
+      "match_exclusions": [
+        "gravity revision only",
+        "homework only",
+        "test on gravitation"
+      ],
+      "coverage_granularity": "single_topic"
+    },
+    {
+      "topic_id": "MH10_PHY_CH01_T02",
+      "canonical_name": "Force and motion in the context of gravitation",
+      "textbook_section": "Force and Motion",
+      "concepts": [
+        "Force can change speed",
+        "Force can change direction of motion",
+        "Newton's laws of motion as prerequisite context"
+      ],
+      "diary_aliases": [
+        "force and motion",
+        "effect of force on speed",
+        "force changes direction",
+        "force and direction of motion"
+      ],
+      "key_terms": [
+        "force",
+        "motion",
+        "speed",
+        "direction",
+        "Newton's laws"
+      ],
+      "formulas": [],
+      "match_exclusions": [
+        "general force chapter unrelated to gravitation"
+      ],
+      "coverage_granularity": "single_topic"
+    },
+    {
+      "topic_id": "MH10_PHY_CH01_T03",
+      "canonical_name": "Circular motion",
+      "textbook_section": "Circular motion and Centripetal force",
+      "concepts": [
+        "Object moving along a circular path",
+        "Continuous change in direction of velocity",
+        "Tangential direction of velocity",
+        "Stone tied to a string activity",
+        "Object released from circular motion moves along tangent"
+      ],
+      "diary_aliases": [
+        "circular motion explained",
+        "motion in a circular path",
+        "stone tied to string activity",
+        "tangential velocity",
+        "object released from circular path"
+      ],
+      "key_terms": [
+        "circular motion",
+        "circular path",
+        "tangent",
+        "velocity",
+        "string"
+      ],
+      "formulas": [],
+      "match_exclusions": [
+        "circular motion in another chapter without this context"
+      ],
+      "coverage_granularity": "single_topic"
+    },
+    {
+      "topic_id": "MH10_PHY_CH01_T04",
+      "canonical_name": "Centripetal force",
+      "textbook_section": "Circular motion and Centripetal force",
+      "concepts": [
+        "Force directed towards centre of circular path",
+        "Meaning of centripetal",
+        "Centripetal force in circular motion",
+        "Earth's gravitational force provides centripetal force for Moon's orbit"
+      ],
+      "diary_aliases": [
+        "centripetal force",
+        "centre seeking force",
+        "force towards centre",
+        "centripetal force experiment",
+        "force keeping stone in circular motion"
+      ],
+      "key_terms": [
+        "centripetal force",
+        "centre",
+        "circular motion",
+        "orbit"
+      ],
+      "formulas": [],
+      "match_exclusions": [
+        "centrifugal force alone",
+        "revision only"
+      ],
+      "coverage_granularity": "single_topic"
+    },
+    {
+      "topic_id": "MH10_PHY_CH01_T05",
+      "canonical_name": "Kepler's first law",
+      "textbook_section": "Kepler's Laws",
+      "concepts": [
+        "Planetary orbit is an ellipse",
+        "Sun lies at one focus of the ellipse",
+        "Meaning of ellipse and foci"
+      ],
+      "diary_aliases": [
+        "Kepler first law",
+        "Kepler's first law",
+        "first law of planetary motion",
+        "elliptical orbit of planets",
+        "Sun at one focus"
+      ],
+      "key_terms": [
+        "Kepler",
+        "first law",
+        "ellipse",
+        "focus",
+        "planetary orbit"
+      ],
+      "formulas": [],
+      "match_exclusions": [
+        "Kepler laws revision without evidence of first law teaching"
+      ],
+      "coverage_granularity": "single_topic"
+    },
+    {
+      "topic_id": "MH10_PHY_CH01_T06",
+      "canonical_name": "Kepler's second law",
+      "textbook_section": "Kepler's Laws",
+      "concepts": [
+        "Line joining planet and Sun sweeps equal areas",
+        "Equal areas are swept in equal intervals of time"
+      ],
+      "diary_aliases": [
+        "Kepler second law",
+        "Kepler's second law",
+        "equal areas law",
+        "equal areas in equal time",
+        "area swept by planet"
+      ],
+      "key_terms": [
+        "Kepler",
+        "second law",
+        "equal areas",
+        "equal time",
+        "planet"
+      ],
+      "formulas": [],
+      "match_exclusions": [
+        "Kepler laws revision without evidence of second law teaching"
+      ],
+      "coverage_granularity": "single_topic"
+    },
+    {
+      "topic_id": "MH10_PHY_CH01_T07",
+      "canonical_name": "Kepler's third law",
+      "textbook_section": "Kepler's Laws",
+      "concepts": [
+        "Square of period of revolution is proportional to cube of mean distance",
+        "Meaning of orbital period and mean distance",
+        "Use of T squared proportional to r cubed"
+      ],
+      "diary_aliases": [
+        "Kepler third law",
+        "Kepler's third law",
+        "T square proportional to r cube",
+        "period and mean distance relation",
+        "planetary period numericals"
+      ],
+      "key_terms": [
+        "Kepler",
+        "third law",
+        "period",
+        "mean distance",
+        "T²",
+        "r³"
+      ],
+      "formulas": [
+        "T² ∝ r³",
+        "T²/r³ = constant"
+      ],
+      "match_exclusions": [
+        "Kepler laws revision without evidence of third law teaching"
+      ],
+      "coverage_granularity": "single_topic"
+    },
+    {
+      "topic_id": "MH10_PHY_CH01_T08",
+      "canonical_name": "Newton's universal law of gravitation",
+      "textbook_section": "Newton's universal law of gravitation",
+      "concepts": [
+        "Every object in the universe attracts every other object",
+        "Force proportional to product of masses",
+        "Force inversely proportional to square of distance",
+        "Distance measured between centres for spherical bodies",
+        "Centre of mass context for irregular bodies",
+        "Effect of changing mass or distance on force"
+      ],
+      "diary_aliases": [
+        "Newton's universal law",
+        "universal law of gravitation",
+        "law of universal gravity",
+        "gravitational force formula",
+        "inverse square law",
+        "F equals G m1 m2 by d square",
+        "gravitation law derivation"
+      ],
+      "key_terms": [
+        "Newton",
+        "universal law",
+        "mass",
+        "distance",
+        "inverse square",
+        "gravitational force"
+      ],
+      "formulas": [
+        "F = G m1 m2 / d²"
+      ],
+      "match_exclusions": [
+        "only solving an unrelated force problem"
+      ],
+      "coverage_granularity": "single_topic"
+    },
+    {
+      "topic_id": "MH10_PHY_CH01_T09",
+      "canonical_name": "Universal gravitational constant",
+      "textbook_section": "Newton's universal law of gravitation",
+      "concepts": [
+        "G as the proportionality constant",
+        "SI unit of G",
+        "Numerical value of G",
+        "Meaning of G in the universal gravitation formula"
+      ],
+      "diary_aliases": [
+        "universal gravitational constant",
+        "gravitational constant G",
+        "value and unit of G",
+        "SI unit of gravitational constant",
+        "Cavendish measurement of G"
+      ],
+      "key_terms": [
+        "G",
+        "gravitational constant",
+        "N m² kg⁻²",
+        "Cavendish"
+      ],
+      "formulas": [
+        "G ≈ 6.67 × 10⁻¹¹ N m² kg⁻²"
+      ],
+      "match_exclusions": [
+        "g acceleration due to gravity; do not confuse lowercase g with uppercase G"
+      ],
+      "coverage_granularity": "single_topic"
+    },
+    {
+      "topic_id": "MH10_PHY_CH01_T10",
+      "canonical_name": "Earth's gravitational acceleration and value of g",
+      "textbook_section": "Earth's gravitational acceleration; Value of g on the surface of the earth",
+      "concepts": [
+        "Acceleration produced by Earth's gravitational force",
+        "Symbol g and vector direction",
+        "Direction towards Earth's centre",
+        "Derivation of g = GM/r²",
+        "Value at Earth's surface using Earth's mass and radius",
+        "SI unit m/s²"
+      ],
+      "diary_aliases": [
+        "acceleration due to gravity",
+        "Earth's gravitational acceleration",
+        "meaning of g",
+        "value of g on Earth",
+        "derivation of g equals GM by R square",
+        "9.8 metres per second square"
+      ],
+      "key_terms": [
+        "acceleration due to gravity",
+        "g",
+        "GM/R²",
+        "Earth's radius"
+      ],
+      "formulas": [
+        "g = GM/r²",
+        "g = GM/R² at Earth's surface"
+      ],
+      "match_exclusions": [
+        "uppercase G gravitational constant alone"
+      ],
+      "coverage_granularity": "single_topic"
+    },
+    {
+      "topic_id": "MH10_PHY_CH01_T11",
+      "canonical_name": "Variation in the value of g",
+      "textbook_section": "Variation in value of g",
+      "concepts": [
+        "Variation along Earth's surface",
+        "Difference between poles and equator",
+        "Variation with height",
+        "Variation with depth",
+        "Decrease towards Earth's centre",
+        "Comparison of g on Earth and Moon"
+      ],
+      "diary_aliases": [
+        "variation in g",
+        "change in gravity with height",
+        "gravity at poles and equator",
+        "change in g with depth",
+        "gravity at centre of Earth",
+        "gravity on Moon",
+        "g on different planets"
+      ],
+      "key_terms": [
+        "variation",
+        "g",
+        "height",
+        "depth",
+        "poles",
+        "equator",
+        "Moon"
+      ],
+      "formulas": [],
+      "match_exclusions": [
+        "generic gravity introduction"
+      ],
+      "coverage_granularity": "single_topic"
+    },
+    {
+      "topic_id": "MH10_PHY_CH01_T12",
+      "canonical_name": "Mass and weight",
+      "textbook_section": "Mass and Weight",
+      "concepts": [
+        "Definition and SI unit of mass",
+        "Mass as a scalar and measure of inertia",
+        "Definition of weight as gravitational force",
+        "Weight as a vector and SI unit newton",
+        "Formula W = mg",
+        "Difference between mass and weight",
+        "Variation of weight with location while mass remains constant",
+        "Earth and Moon comparison"
+      ],
+      "diary_aliases": [
+        "mass and weight",
+        "difference between mass and weight",
+        "weight formula",
+        "W equals mg",
+        "mass on Moon",
+        "weight on Moon",
+        "SI unit of weight",
+        "mass is constant weight changes"
+      ],
+      "key_terms": [
+        "mass",
+        "weight",
+        "inertia",
+        "W",
+        "mg",
+        "newton",
+        "kilogram"
+      ],
+      "formulas": [
+        "W = mg"
+      ],
+      "match_exclusions": [
+        "weighing machine demonstration alone unless concept is taught"
+      ],
+      "coverage_granularity": "single_topic"
+    },
+    {
+      "topic_id": "MH10_PHY_CH01_T13",
+      "canonical_name": "Free fall and equations of motion",
+      "textbook_section": "Free fall",
+      "concepts": [
+        "Definition of free fall",
+        "Motion under gravity alone",
+        "Air resistance and buoyant force context",
+        "Free fall in vacuum",
+        "Equations for an object released from rest",
+        "Vertically upward motion under gravity",
+        "Numerical problems involving free fall and vertical motion"
+      ],
+      "diary_aliases": [
+        "free fall",
+        "freely falling body",
+        "stone dropped from a height",
+        "free fall equations",
+        "object thrown vertically upwards",
+        "free fall numericals",
+        "motion under gravity"
+      ],
+      "key_terms": [
+        "free fall",
+        "u = 0",
+        "g",
+        "velocity",
+        "height",
+        "acceleration"
+      ],
+      "formulas": [
+        "v = gt",
+        "s = 1/2 gt²",
+        "v² = 2gs"
+      ],
+      "match_exclusions": [
+        "homework or numerical practice alone should not imply first-time teaching"
+      ],
+      "coverage_granularity": "single_topic"
+    },
+    {
+      "topic_id": "MH10_PHY_CH01_T14",
+      "canonical_name": "Gravitational potential energy",
+      "textbook_section": "Gravitational potential energy",
+      "concepts": [
+        "Potential energy due to position in gravitational field",
+        "Approximation mgh near Earth's surface",
+        "Why g can be treated constant for small heights",
+        "Gravitational potential energy reference at infinity",
+        "Expression for gravitational potential energy at distance R+h"
+      ],
+      "diary_aliases": [
+        "gravitational potential energy",
+        "potential energy due to gravity",
+        "mgh",
+        "potential energy at height",
+        "gravitational energy formula",
+        "potential energy at infinity"
+      ],
+      "key_terms": [
+        "potential energy",
+        "mgh",
+        "GMm",
+        "height",
+        "infinity"
+      ],
+      "formulas": [
+        "PE ≈ mgh for small height",
+        "PE = -GMm/(R+h)"
+      ],
+      "match_exclusions": [
+        "general potential energy revision without gravitational context"
+      ],
+      "coverage_granularity": "single_topic"
+    },
+    {
+      "topic_id": "MH10_PHY_CH01_T15",
+      "canonical_name": "Escape velocity",
+      "textbook_section": "Escape velocity",
+      "concepts": [
+        "Meaning of escape velocity",
+        "Minimum launch speed to escape Earth's gravitational attraction under ideal assumptions",
+        "Energy conservation derivation",
+        "Kinetic and gravitational potential energy",
+        "Formula involving G, M and R",
+        "Equivalent formula involving g and R",
+        "Numerical value for Earth and Moon"
+      ],
+      "diary_aliases": [
+        "escape velocity",
+        "escape speed",
+        "derivation of escape velocity",
+        "energy conservation and escape velocity",
+        "escape velocity numericals",
+        "escape velocity on Moon"
+      ],
+      "key_terms": [
+        "escape velocity",
+        "escape speed",
+        "conservation of energy",
+        "G",
+        "M",
+        "R"
+      ],
+      "formulas": [
+        "v_esc = sqrt(2GM/R)",
+        "v_esc = sqrt(2gR)"
+      ],
+      "match_exclusions": [
+        "satellite orbital velocity alone"
+      ],
+      "coverage_granularity": "single_topic"
+    },
+    {
+      "topic_id": "MH10_PHY_CH01_T16",
+      "canonical_name": "Weightlessness in space",
+      "textbook_section": "Weightlessness in space; Do you know?",
+      "concepts": [
+        "Apparent weightlessness of astronauts",
+        "Spacecraft and occupants in gravitational free fall",
+        "Why gravity is not zero in orbit",
+        "Objects appearing stationary relative to astronauts"
+      ],
+      "diary_aliases": [
+        "weightlessness in space",
+        "why astronauts float",
+        "weightless condition in spacecraft",
+        "free fall in orbit"
+      ],
+      "key_terms": [
+        "weightlessness",
+        "astronaut",
+        "spacecraft",
+        "orbit",
+        "free fall"
+      ],
+      "formulas": [],
+      "match_exclusions": [
+        "space missions content unrelated to this chapter"
+      ],
+      "coverage_granularity": "single_topic",
+      "classification": "textbook_extension_callout"
+    },
+    {
+      "topic_id": "MH10_PHY_CH01_T17",
+      "canonical_name": "Gravitational waves",
+      "textbook_section": "Do you know? — Gravitational waves",
+      "concepts": [
+        "Basic idea of gravitational waves",
+        "Einstein's prediction",
+        "Detection and LIGO"
+      ],
+      "diary_aliases": [
+        "gravitational waves",
+        "Einstein prediction of gravitational waves",
+        "LIGO",
+        "detection of gravitational waves"
+      ],
+      "key_terms": [
+        "gravitational waves",
+        "Einstein",
+        "LIGO",
+        "space-time"
+      ],
+      "formulas": [],
+      "match_exclusions": [
+        "ordinary gravitational force lesson"
+      ],
+      "coverage_granularity": "single_topic",
+      "classification": "supplementary_textbook_callout"
+    }
+  ],
+  "diary_event_classification": {
+    "new_teaching": {
+      "description": "Teacher explicitly introduces or explains a topic.",
+      "examples": [
+        "Today explained Kepler's first law",
+        "Taught mass and weight"
+      ]
+    },
+    "continued_teaching": {
+      "description": "Teacher continues a topic previously started.",
+      "examples": [
+        "Continued derivation of g",
+        "Completed remaining part of free fall"
+      ]
+    },
+    "partial_teaching": {
+      "description": "Only a portion of a topic is taught; do not mark complete automatically.",
+      "examples": [
+        "Started escape velocity",
+        "Introduction to Kepler's laws"
+      ]
+    },
+    "revision": {
+      "description": "Previously taught content is revised; does not create new coverage.",
+      "examples": [
+        "Revision of gravitation",
+        "Recap of mass and weight"
+      ]
+    },
+    "practice": {
+      "description": "Questions or numericals are practised; does not create new coverage by itself.",
+      "examples": [
+        "Solved five numericals on W=mg",
+        "Practised free fall problems"
+      ]
+    },
+    "homework": {
+      "description": "Work assigned to students; does not mean the topic was taught.",
+      "examples": [
+        "Homework: solve exercise 1",
+        "Read escape velocity at home"
+      ]
+    },
+    "assessment": {
+      "description": "Test or examination; does not create new coverage.",
+      "examples": [
+        "Class test on Gravitation",
+        "Unit test"
+      ]
+    },
+    "unclear": {
+      "description": "Insufficient evidence; send for teacher review."
+    }
+  },
+  "matching_decision_policy": {
+    "high_confidence": "Automatically propose a match only when the diary statement clearly identifies the concept and indicates teaching or completion. Keep evidence and allow correction.",
+    "medium_confidence": "Send to teacher for confirmation.",
+    "low_confidence": "Do not mark covered; send to review only if useful.",
+    "no_match": "Keep diary entry unmatched; do not invent a textbook topic.",
+    "note": "Confidence thresholds should be calibrated using real diary examples. Do not choose arbitrary thresholds and treat them as proven."
+  },
+  "teacher_review_fields": [
+    "diary_entry_id",
+    "source_document_id",
+    "source_page_or_text_range",
+    "detected_subject",
+    "detected_chapter",
+    "candidate_topic_ids",
+    "match_explanation",
+    "confidence",
+    "event_type",
+    "suggested_status",
+    "teacher_decision",
+    "reviewed_by",
+    "reviewed_at"
+  ],
+  "term_syllabus_requirements": {
+    "selection_level": "topic",
+    "teacher_can_select_whole_chapter": true,
+    "whole_chapter_selection_expands_to_all_topics": true,
+    "teacher_can_exclude_individual_topics": true,
+    "published_syllabus_is_immutable_version": true,
+    "changes_create_new_version": true,
+    "previous_term_records_are_archived_not_deleted": true
+  }
+}

@@ -37,9 +37,12 @@ test('parent can review the fee ledger and request more time', async ({ page }) 
   await page.getByRole('button', { name: 'Pay fees' }).click();
   const paymentSheet = page.getByRole('dialog', { name: 'Choose an invoice to pay' });
   await expect(paymentSheet.getByText('Overdue · Quarter 4 lab materials')).toBeVisible();
-  await expect(paymentSheet.getByText('Quarter · Quarter 4 tuition')).toBeVisible();
-  await expect(paymentSheet.getByText('₹3,250')).toBeVisible();
+  await expect(paymentSheet.getByRole('tab', { name: /Overdue/ })).toBeVisible();
+  await paymentSheet.getByRole('tab', { name: /Pre-pay/ }).click();
+  await expect(paymentSheet.getByText('Pre-pay · Quarter 4 tuition')).toBeVisible();
   await expect(paymentSheet.getByText('₹3,500')).toBeVisible();
+  await paymentSheet.getByRole('tab', { name: /Overdue/ }).click();
+  await expect(paymentSheet.getByText('₹3,250')).toBeVisible();
   await paymentSheet.getByRole('button', { name: 'Open UPI app with this invoice amount' }).click();
   await expect(paymentSheet.getByText('This centre has not added its UPI ID yet, so payment cannot be opened.')).toBeVisible();
   await paymentSheet.getByRole('button', { name: 'Close payment options' }).click();
