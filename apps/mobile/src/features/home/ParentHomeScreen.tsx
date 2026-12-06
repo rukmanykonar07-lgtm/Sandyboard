@@ -239,7 +239,7 @@ export function ParentHomeScreen() {
 
         <Animated.View entering={entrance(345)} style={styles.sectionHeader}>
           <View>
-            <Text style={styles.sectionTitle}>Learning progress</Text>
+            <Text style={styles.sectionTitle}>Syllabus progress</Text>
             <Text style={styles.sectionEyebrow}>SYLLABUS CHECK-IN</Text>
           </View>
           <Pressable onPress={() => setSyllabusOpen(true)} style={styles.textLink} accessibilityRole="button" accessibilityLabel="View syllabus coverage details">

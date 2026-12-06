@@ -13,7 +13,7 @@ test('parent can compare progress and inspect assessment results', async ({ page
   await expect(page.getByText('75%', { exact: true })).toBeVisible();
   await expect(page.getByText('81%', { exact: true })).toBeVisible();
   await expect(page.getByText('18 of 31 units')).toBeVisible();
-  await expect(page.getByText('Syllabus progress', { exact: true })).toBeVisible();
+  await expect(page.getByText('Syllabus progress', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('58%', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'View detailed syllabus progress' }).click();
   const syllabusDetails = page.getByRole('dialog', { name: 'Syllabus coverage' });

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   Modal,
   Pressable,
   RefreshControl,
@@ -13,6 +14,7 @@ import { AppText as Text } from '@/design/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import {
+  AlertTriangle,
   ArrowDownLeft,
   ArrowRight,
   Banknote,
@@ -23,10 +25,10 @@ import {
   Clock3,
   FileText,
   Info,
-  LockKeyhole,
   ReceiptText,
   RefreshCw,
   ShieldCheck,
+  Smartphone,
   WalletCards,
   X,
 } from 'lucide-react-native';
@@ -61,6 +63,10 @@ export function ParentFeesScreen() {
   const [learnerPickerOpen, setLearnerPickerOpen] = useState(false);
   const [activeSheet, setActiveSheet] = useState<{ kind: 'details' | 'request'; invoice: FeeInvoice } | null>(null);
   const [selectedReceipt, setSelectedReceipt] = useState<FeePaymentEvent | null>(null);
+  const [paymentSheetOpen, setPaymentSheetOpen] = useState(false);
+  const [selectedPaymentInvoiceId, setSelectedPaymentInvoiceId] = useState<string | null>(null);
+  const [openedPaymentInvoiceId, setOpenedPaymentInvoiceId] = useState<string | null>(null);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
   const [extensionDays, setExtensionDays] = useState<7 | 14>(7);
   const [requestNote, setRequestNote] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
@@ -151,22 +157,26 @@ export function ParentFeesScreen() {
         {feeQuery.isError && !ledger ? <InlineNotice title="Billing records didn’t load" copy="Your other app sections are still available. Try again when your connection is back." onRetry={() => void feeQuery.refetch()} /> : null}
 
         {ledger ? <>
-          <Animated.View entering={entrance(155)} style={[styles.balanceCard, primaryTotals.balance > 0 && styles.balanceCardDue]}>
+          <Animated.View entering={entrance(155)} style={styles.balanceCard}>
             <View style={styles.balanceTop}>
-              <View><Text style={styles.balanceLabel}>{primaryTotals.balance > 0 ? 'TO PAY' : 'BALANCE'}</Text><Text style={styles.balanceAmount}>{formatMoney(primaryTotals.balance, primaryTotals.currency)}</Text></View>
+              <View><Text style={styles.balanceLabel}>{primaryTotals.balance > 0 ? 'REMAINING' : 'BALANCE'}</Text><Text style={styles.balanceAmount}>{formatMoney(primaryTotals.balance, primaryTotals.currency)}</Text></View>
               <View style={styles.balanceIcon}><WalletCards size={22} color="#E5ECFF" /></View>
             </View>
             <Text style={styles.balanceCaption}>
-              {unpaidInvoices.length === 0 ? 'You’re all caught up.' : overdueAmount > 0 ? `${formatMoney(overdueAmount, primaryTotals.currency)} is past its due date.` : `${unpaidInvoices.length} ${unpaidInvoices.length === 1 ? 'invoice' : 'invoices'} still open.`}
+              {unpaidInvoices.length === 0 ? 'You’re all caught up.' : overdueAmount > 0 ? `${formatMoney(overdueAmount, primaryTotals.currency)} is overdue. The rest is due on its invoice dates.` : `${unpaidInvoices.length} ${unpaidInvoices.length === 1 ? 'invoice' : 'invoices'} still open.`}
             </Text>
             {totalsByCurrency.length > 1 ? <View style={styles.currencyBreakdown}>{totalsByCurrency.slice(1).map((entry) => <Text key={entry.currency} style={styles.balanceCaption}>{entry.currency} balance · {formatMoney(entry.balance, entry.currency)}</Text>)}</View> : null}
             <View style={styles.balanceBottom}><Text style={styles.balanceBottomText}>{ledger.invoices.length} published {ledger.invoices.length === 1 ? 'invoice' : 'invoices'}</Text><ShieldCheck size={15} color="#CBD9F7" /><Text style={styles.balanceBottomText}>Centre verified</Text></View>
           </Animated.View>
 
+          {overdueAmount > 0 ? <Pressable onPress={() => { setSelectedPaymentInvoiceId(unpaidInvoices[0]?.id ?? null); setPaymentError(null); setPaymentSheetOpen(true); }} style={({ pressed }) => [styles.overdueCard, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={`${formatMoney(overdueAmount, primaryTotals.currency)} overdue. Review payment options`}>
+            <View style={styles.overdueIcon}><AlertTriangle size={18} color="#B4232C" /></View><View style={styles.overdueCopy}><Text style={styles.overdueLabel}>OVERDUE</Text><Text style={styles.overdueAmount}>{formatMoney(overdueAmount, primaryTotals.currency)}</Text><Text style={styles.overdueHint}>Past the invoice due date · review payment options</Text></View><ChevronRight size={18} color="#B4232C" />
+          </Pressable> : null}
+
           <Animated.View entering={entrance(195)} style={styles.summaryRow}>
             <SummaryMetric label="BILLED" value={formatMoney(primaryTotals.billed, primaryTotals.currency)} tone="blue" />
             <SummaryMetric label="PAID" value={formatMoney(primaryTotals.paid, primaryTotals.currency)} tone="green" />
-            <SummaryMetric label="TO PAY" value={formatMoney(primaryTotals.balance, primaryTotals.currency)} tone="red" />
+            <SummaryMetric label="REMAINING" value={formatMoney(primaryTotals.balance, primaryTotals.currency)} tone="blue" />
           </Animated.View>
 
           {ledger.invoices.length === 0 ? <EmptyFees /> : null}
@@ -190,9 +200,11 @@ export function ParentFeesScreen() {
             </View>
           </> : null}
 
+          {unpaidInvoices.length ? <Pressable onPress={() => { setSelectedPaymentInvoiceId(unpaidInvoices[0]?.id ?? null); setPaymentError(null); setPaymentSheetOpen(true); }} style={({ pressed }) => [styles.payButton, pressed && styles.pressed]} accessibilityRole="button"><Smartphone size={18} color={colors.white} /><Text style={styles.payButtonText}>Pay fees</Text><ArrowRight size={17} color={colors.white} /></Pressable> : null}
+          {openedPaymentInvoiceId ? <View style={styles.awaitingReview}><Clock3 size={16} color={colors.primaryDark} /><Text style={styles.awaitingReviewText}>UPI was opened for this invoice. Your balance will change after the centre confirms the payment.</Text></View> : null}
           <View style={styles.paymentInfo}>
-            <View style={styles.paymentInfoIcon}><LockKeyhole size={17} color={colors.primaryDark} /></View>
-            <View style={styles.paymentInfoCopy}><Text style={styles.paymentInfoTitle}>Online payment isn’t enabled yet</Text><Text style={styles.paymentInfoText}>This centre hasn’t connected a verified checkout. Payments will appear here after the centre records them.</Text></View>
+            <View style={styles.paymentInfoIcon}><ShieldCheck size={17} color={colors.primaryDark} /></View>
+            <View style={styles.paymentInfoCopy}><Text style={styles.paymentInfoTitle}>Receipts are confirmed by your centre</Text><Text style={styles.paymentInfoText}>After you pay, the centre checks the payment and adds the receipt here. Returning from a UPI app alone does not mark a fee as paid.</Text></View>
           </View>
           <Text style={styles.footerNote}>Fee balances use published invoices and settled centre records. Pending payments don’t reduce the amount due.</Text>
         </> : null}
@@ -238,8 +250,41 @@ export function ParentFeesScreen() {
         </View>
       </Modal>
 
+      <Modal visible={paymentSheetOpen} transparent animationType="slide" onRequestClose={() => setPaymentSheetOpen(false)} statusBarTranslucent>
+        <View style={styles.sheetBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setPaymentSheetOpen(false)} accessibilityRole="button" accessibilityLabel="Close payment options" />
+          <View style={styles.sheet} accessibilityRole="dialog" accessibilityLabel="Choose an invoice to pay">
+            <View style={styles.grabber} />
+            <View style={styles.sheetHeader}><View style={styles.sheetIcon}><WalletCards size={19} color={colors.primaryDark} /></View><View style={styles.sheetHeaderCopy}><Text style={styles.sheetTitle}>Choose what to pay</Text><Text style={styles.sheetSubtitle}>Overdue invoices appear first</Text></View><Pressable onPress={() => setPaymentSheetOpen(false)} style={styles.sheetClose} accessibilityRole="button" accessibilityLabel="Close payment options"><X size={19} color={colors.ink} /></Pressable></View>
+            <ScrollView contentContainerStyle={styles.sheetBody} showsVerticalScrollIndicator={false}>
+              {unpaidInvoices.map((invoice) => {
+                const state = invoiceStates.get(invoice.id)!;
+                const selected = selectedPaymentInvoiceId === invoice.id;
+                return <Pressable key={invoice.id} onPress={() => setSelectedPaymentInvoiceId(invoice.id)} style={[styles.paymentOption, selected && styles.paymentOptionSelected]} accessibilityRole="radio" accessibilityState={{ selected }}>
+                  <View style={styles.paymentOptionCopy}><View style={styles.paymentOptionTitleRow}>{state.overdue ? <AlertTriangle size={14} color="#B4232C" /> : <CalendarClock size={14} color={colors.primaryDark} />}<Text style={styles.paymentOptionTitle}>{state.overdue ? 'Overdue · ' : 'Quarter · '}{invoice.title}</Text></View><Text style={styles.paymentOptionMeta}>{invoice.invoiceNumber} · {state.overdue ? `${Math.abs(state.daysFromDue)} days overdue` : `Due ${fullDateLabel(state.dueDate)}`}</Text></View><Text style={[styles.paymentOptionAmount, state.overdue && styles.paymentOptionAmountOverdue]}>{formatMoney(state.balanceMinor, invoice.currency)}</Text>
+                </Pressable>;
+              })}
+              {paymentError ? <InlineNotice title="Couldn’t open payment app" copy={paymentError} /> : null}
+              <View style={styles.paymentNotice}><ShieldCheck size={16} color={colors.primaryDark} /><Text style={styles.paymentNoticeText}>The amount and centre’s UPI ID will be prefilled. Your fee stays due until the centre confirms payment and adds a receipt.</Text></View>
+              <Pressable onPress={() => {
+                const invoice = unpaidInvoices.find((item) => item.id === selectedPaymentInvoiceId);
+                const upiId = process.env.EXPO_PUBLIC_CENTRE_UPI_VPA?.trim();
+                if (!invoice) { setPaymentError('Select an invoice first.'); return; }
+                if (!upiId || !/^[\w.\-]+@[\w]+$/.test(upiId)) { setPaymentError('This centre has not added its UPI ID yet, so payment cannot be opened.'); return; }
+                if (invoice.currency !== 'INR') { setPaymentError('UPI is available only for invoices billed in INR.'); return; }
+                const amount = (invoiceStates.get(invoice.id)!.balanceMinor / 100).toFixed(2);
+                const payeeName = process.env.EXPO_PUBLIC_CENTRE_UPI_NAME?.trim() || 'Tuition centre';
+                const params = new URLSearchParams({ pa: upiId, pn: payeeName, am: amount, cu: 'INR', tn: `${invoice.invoiceNumber} ${invoice.title}` });
+                void Linking.openURL(`upi://pay?${params.toString()}`).then(() => { setOpenedPaymentInvoiceId(invoice.id); setPaymentError(null); setPaymentSheetOpen(false); }).catch(() => setPaymentError('No UPI app could open this payment. Check that a UPI app is installed, then try again.'));
+              }} style={({ pressed }) => [styles.sendButton, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel="Open UPI app with this invoice amount"><Smartphone size={17} color={colors.white} /><Text style={styles.sendButtonText}>Continue to UPI app</Text><ArrowRight size={17} color={colors.white} /></Pressable>
+              <Text style={styles.formFootnote}>You’ll review the payment in your UPI app before sending it. The app won’t treat it as paid until the centre confirms it.</Text>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
       <Modal visible={selectedReceipt !== null} transparent animationType="slide" onRequestClose={() => setSelectedReceipt(null)} statusBarTranslucent>
-        <View style={styles.sheetBackdrop}><Pressable style={StyleSheet.absoluteFill} onPress={() => setSelectedReceipt(null)} accessibilityLabel="Close receipt" accessibilityRole="button" /><View style={styles.sheet} accessibilityRole="dialog" accessibilityLabel="Payment receipt"><View style={styles.grabber} /><View style={styles.sheetHeader}><View style={styles.sheetIcon}><ReceiptText size={19} color={colors.primaryDark} /></View><View style={styles.sheetHeaderCopy}><Text style={styles.sheetTitle}>Payment receipt</Text><Text style={styles.sheetSubtitle}>{selectedReceipt?.receiptNumber ?? 'Centre receipt'}</Text></View><Pressable onPress={() => setSelectedReceipt(null)} style={styles.sheetClose} accessibilityRole="button" accessibilityLabel="Close receipt"><X size={19} color={colors.ink} /></Pressable></View>{selectedReceipt ? <ScrollView contentContainerStyle={styles.sheetBody}><View style={styles.invoiceDetailHero}><Text style={styles.detailBalanceLabel}>AMOUNT RECEIVED</Text><Text style={styles.detailBalance}>{formatMoney(selectedReceipt.amountMinor, selectedReceipt.currency)}</Text><Text style={styles.detailDescription}>{selectedReceipt.receiptNumber ? `Receipt ${selectedReceipt.receiptNumber}` : 'Receipt reference not supplied by centre'}</Text></View><DetailLine label="Paid on" value={fullDateLabel((selectedReceipt.occurredAt ?? selectedReceipt.createdAt).slice(0, 10))} /><DetailLine label="Payment method" value={selectedReceipt.method === 'upi' ? 'UPI' : selectedReceipt.method === 'cash' ? 'Cash' : 'Bank transfer'} /><DetailLine label="Status" value="Confirmed by centre" /><Text style={styles.formFootnote}>This receipt reflects a settled payment recorded by the centre.</Text></ScrollView> : null}</View></View>
+        <View style={styles.sheetBackdrop}><Pressable style={StyleSheet.absoluteFill} onPress={() => setSelectedReceipt(null)} accessibilityLabel="Close receipt" accessibilityRole="button" /><View style={styles.sheet} accessibilityRole="dialog" accessibilityLabel="Payment receipt"><View style={styles.grabber} /><View style={styles.sheetHeader}><View style={styles.sheetIcon}><ReceiptText size={19} color={colors.primaryDark} /></View><View style={styles.sheetHeaderCopy}><Text style={styles.sheetTitle}>Payment receipt</Text><Text style={styles.sheetSubtitle}>{selectedReceipt?.receiptNumber ?? 'Centre receipt'}</Text></View><Pressable onPress={() => setSelectedReceipt(null)} style={styles.sheetClose} accessibilityRole="button" accessibilityLabel="Close receipt"><X size={19} color={colors.ink} /></Pressable></View>{selectedReceipt ? (() => { const invoice = ledger?.invoices.find((item) => item.id === selectedReceipt.invoiceId); const paidAt = selectedReceipt.occurredAt ?? selectedReceipt.createdAt; return <ScrollView contentContainerStyle={styles.sheetBody}><View style={styles.receiptPaper}><View style={styles.receiptTop}><View style={styles.receiptBrandMark}><ReceiptText size={18} color={colors.primaryDark} /></View><View><Text style={styles.receiptHeading}>CENTRE RECEIPT</Text><Text style={styles.receiptSubheading}>Fee payment confirmation</Text></View><View style={styles.receiptConfirmed}><Check size={12} color="#147A50" /><Text style={styles.receiptConfirmedText}>PAID</Text></View></View><View style={styles.receiptRule} /><Text style={styles.receiptAmountLabel}>AMOUNT RECEIVED</Text><Text style={styles.receiptAmount}>{formatMoney(selectedReceipt.amountMinor, selectedReceipt.currency)}</Text><Text style={styles.receiptNumberText}>{selectedReceipt.receiptNumber ?? 'Receipt number not provided'}</Text><View style={styles.receiptDashedRule} /><DetailLine label="Student" value={learner.fullName} /><DetailLine label="Fee quarter" value={invoice?.title ?? 'Fee payment'} /><DetailLine label="Invoice number" value={invoice?.invoiceNumber ?? 'Not provided'} /><DetailLine label="Paid on" value={fullDateLabel(paidAt.slice(0, 10))} /><DetailLine label="Payment method" value={selectedReceipt.method === 'upi' ? 'UPI' : selectedReceipt.method === 'cash' ? 'Cash' : 'Bank transfer'} /><DetailLine label="Confirmation" value="Recorded by centre" /><View style={styles.receiptThankYou}><ShieldCheck size={15} color={colors.primaryDark} /><Text style={styles.receiptThankYouText}>This receipt is based on a settled payment recorded by the centre.</Text></View></View></ScrollView>; })() : null}</View></View>
       </Modal>
       <Modal visible={learnerPickerOpen} transparent animationType="fade" onRequestClose={() => setLearnerPickerOpen(false)}>
         <View style={styles.pickerBackdrop}>
@@ -292,7 +337,7 @@ function InvoiceCard({ invoice, state, onDetails, onRequest }: { invoice: FeeInv
       <View style={styles.invoiceHeading}><Text style={styles.invoiceTitle}>{invoice.title}</Text><Text style={styles.invoiceNumber}>{invoice.invoiceNumber} · {monthRange(invoice.periodStart, invoice.periodEnd)}</Text></View>
       <StatusPill label={state.overdue ? `${Math.abs(state.daysFromDue)}d overdue` : `Due ${shortFeeDate(state.dueDate)}`} overdue={state.overdue} />
     </View>
-    <View style={styles.invoiceAmounts}><View><Text style={styles.invoiceBalanceLabel}>REMAINING</Text><Text style={styles.invoiceBalance}>{formatMoney(state.balanceMinor, invoice.currency)}</Text></View><Text style={styles.invoiceTotal}>of {formatMoney(invoice.amountDueMinor, invoice.currency)}</Text></View>
+    <View style={styles.invoiceAmounts}><View><Text style={styles.invoiceBalanceLabel}>{state.overdue ? 'OVERDUE' : 'REMAINING'}</Text><Text style={[styles.invoiceBalance, state.overdue ? styles.invoiceBalanceOverdue : styles.invoiceBalanceRemaining]}>{formatMoney(state.balanceMinor, invoice.currency)}</Text></View><Text style={styles.invoiceTotal}>of {formatMoney(invoice.amountDueMinor, invoice.currency)}</Text></View>
     {state.paidMinor > 0 ? <><View style={styles.invoiceTrack}><View style={[styles.invoiceFill, { width: `${Math.max(0, Math.min(100, paidPercent))}%` }]} /></View><Text style={styles.invoicePaidText}>{formatMoney(state.paidMinor, invoice.currency)} paid · {paidPercent}% of invoice</Text></> : null}
     {state.pendingMinor > 0 ? <View style={styles.pendingPayment}><Clock3 size={13} color={colors.caution} /><Text style={styles.pendingPaymentText}>{formatMoney(state.pendingMinor, invoice.currency)} payment awaiting confirmation</Text></View> : null}
     {requestLabel ? <View style={[styles.requestStatus, state.request?.status === 'pending' && styles.requestStatusPending]}><Clock3 size={13} color={state.request?.status === 'pending' ? colors.caution : colors.primaryDark} /><Text style={styles.requestStatusText}>{requestLabel}</Text></View> : null}
@@ -420,7 +465,7 @@ const styles = StyleSheet.create({
   switchChild: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 12, paddingHorizontal: 9, backgroundColor: '#EEF1FA' },
   switchChildText: { color: colors.primaryDark, fontSize: 10, fontWeight: '800' },
   refreshNote: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }, refreshText: { color: colors.muted, fontSize: 10 },
-  balanceCard: { borderRadius: 24, padding: 18, backgroundColor: colors.hero, marginBottom: 11 }, balanceCardDue: { backgroundColor: '#A83F45' },
+  balanceCard: { borderRadius: 24, padding: 18, backgroundColor: colors.hero, marginBottom: 11 },
   balanceTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   balanceLabel: { color: '#C9D6F5', fontSize: 9, fontWeight: '800', letterSpacing: 1 },
   balanceAmount: { color: colors.white, fontSize: 34, lineHeight: 41, fontWeight: '800', letterSpacing: -1, marginTop: 6 },
@@ -433,6 +478,7 @@ const styles = StyleSheet.create({
   metricCard: { flex: 1, minWidth: 0, minHeight: 75, justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 10, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   metricLabel: { color: colors.muted, fontSize: 8, letterSpacing: 0.65, fontWeight: '800' },
   metricValue: { color: colors.primaryDark, fontSize: 14, fontWeight: '800', marginTop: 6 }, metricGreen: { color: colors.positive }, metricAmber: { color: colors.caution }, metricRed: { color: '#A83F45' },
+  overdueCard: { minHeight: 78, flexDirection: 'row', alignItems: 'center', gap: 11, borderRadius: 17, borderWidth: 1, borderColor: '#F1C3C5', backgroundColor: '#FFF0F0', paddingHorizontal: 13, paddingVertical: 11, marginBottom: 12 }, overdueIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#FFE0E1' }, overdueCopy: { flex: 1 }, overdueLabel: { color: '#A11C27', fontSize: 9, fontWeight: '900', letterSpacing: 0.8 }, overdueAmount: { color: '#A11C27', fontSize: 18, fontWeight: '900', marginTop: 2 }, overdueHint: { color: '#7C3338', fontSize: 9, marginTop: 2 },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4, marginBottom: 10 },
   sectionIcon: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cautionTint },
   sectionCopy: { flex: 1 }, sectionTitle: { ...typeScale.sectionTitle, color: colors.ink }, sectionDetail: { color: colors.muted, fontSize: 10, lineHeight: 14, marginTop: 2 },
@@ -445,7 +491,7 @@ const styles = StyleSheet.create({
   statusDot: { width: 5, height: 5, borderRadius: 3 }, statusDotDue: { backgroundColor: colors.primary }, statusDotOverdue: { backgroundColor: colors.absent },
   statusText: { fontSize: 8, fontWeight: '800' }, statusTextDue: { color: colors.primaryDark }, statusTextOverdue: { color: colors.absent },
   invoiceAmounts: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: 14 }, invoiceBalanceLabel: { color: colors.muted, fontSize: 8, letterSpacing: 0.65, fontWeight: '800' },
-  invoiceBalance: { color: colors.ink, fontSize: 22, lineHeight: 27, fontWeight: '800', marginTop: 2 }, invoiceTotal: { color: colors.muted, fontSize: 10, marginBottom: 4 },
+  invoiceBalance: { color: colors.ink, fontSize: 22, lineHeight: 27, fontWeight: '800', marginTop: 2 }, invoiceBalanceRemaining: { color: colors.primaryDark }, invoiceBalanceOverdue: { color: '#B4232C', fontWeight: '900' }, invoiceTotal: { color: colors.muted, fontSize: 10, marginBottom: 4 },
   invoiceTrack: { height: 6, overflow: 'hidden', borderRadius: 99, backgroundColor: '#E7EAF1', marginTop: 9 }, invoiceFill: { height: '100%', borderRadius: 99, backgroundColor: colors.positive }, invoicePaidText: { color: colors.muted, fontSize: 9, marginTop: 5 }, pendingPayment: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, backgroundColor: colors.cautionTint, paddingHorizontal: 9, paddingVertical: 7, marginTop: 9 }, pendingPaymentText: { color: colors.caution, fontSize: 9, fontWeight: '700' },
   requestStatus: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, paddingHorizontal: 9, borderRadius: 10, backgroundColor: colors.primaryTint, marginTop: 10 }, requestStatusPending: { backgroundColor: colors.cautionTint }, requestStatusText: { color: colors.ink, fontSize: 10, fontWeight: '700' },
   invoiceActions: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 5, borderTopWidth: 1, borderTopColor: '#EFEEE8', marginTop: 11 },
@@ -458,6 +504,9 @@ const styles = StyleSheet.create({
   paymentAmount: { color: colors.positive, fontSize: 11, fontWeight: '800' }, refundAmount: { color: colors.caution }, historyFootnote: { color: colors.muted, textAlign: 'center', fontSize: 9, paddingVertical: 10 },
   paymentInfo: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderWidth: 1, borderColor: '#DCE3F3', backgroundColor: '#EEF1FA', borderRadius: 17, padding: 13, marginTop: 3 },
   paymentInfoIcon: { width: 32, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E0E7F9' }, paymentInfoCopy: { flex: 1 }, paymentInfoTitle: { color: colors.ink, fontSize: 11, fontWeight: '800' }, paymentInfoText: { color: colors.muted, fontSize: 10, lineHeight: 15, marginTop: 4 },
+  paymentOption: { minHeight: 67, flexDirection: 'row', alignItems: 'center', gap: 9, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, paddingHorizontal: 11, paddingVertical: 10, marginBottom: 8 }, paymentOptionSelected: { borderColor: colors.primary, backgroundColor: '#EDF2FF' }, paymentOptionCopy: { flex: 1 }, paymentOptionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 5 }, paymentOptionTitle: { color: colors.ink, fontSize: 11, fontWeight: '800', flexShrink: 1 }, paymentOptionMeta: { color: colors.muted, fontSize: 9, marginTop: 4 }, paymentOptionAmount: { color: colors.primaryDark, fontSize: 12, fontWeight: '800' }, paymentOptionAmountOverdue: { color: '#B4232C' }, paymentNotice: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderRadius: 12, backgroundColor: '#EEF1FA', padding: 11, marginVertical: 5 }, paymentNoticeText: { flex: 1, color: colors.muted, fontSize: 10, lineHeight: 15 },
+  receiptPaper: { borderRadius: 16, borderWidth: 1, borderColor: '#E0E2E7', backgroundColor: '#FFFFFF', padding: 15, shadowColor: '#15213F', shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 }, receiptTop: { flexDirection: 'row', alignItems: 'center', gap: 9 }, receiptBrandMark: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: '#E8EEFF' }, receiptHeading: { color: colors.ink, fontSize: 10, fontWeight: '900', letterSpacing: 0.6 }, receiptSubheading: { color: colors.muted, fontSize: 9, marginTop: 2 }, receiptConfirmed: { flexDirection: 'row', alignItems: 'center', gap: 3, borderRadius: 99, backgroundColor: '#E2F5EB', paddingHorizontal: 7, paddingVertical: 5, marginLeft: 'auto' }, receiptConfirmedText: { color: '#147A50', fontSize: 8, fontWeight: '900' }, receiptRule: { height: 1, backgroundColor: '#E7E8EC', marginVertical: 13 }, receiptAmountLabel: { color: colors.muted, fontSize: 8, fontWeight: '800', letterSpacing: 0.7, textAlign: 'center' }, receiptAmount: { color: colors.positive, fontSize: 29, fontWeight: '900', textAlign: 'center', marginTop: 4 }, receiptNumberText: { color: colors.muted, fontSize: 9, textAlign: 'center', marginTop: 3 }, receiptDashedRule: { height: 1, borderStyle: 'dashed', borderWidth: 1, borderColor: '#D7DAE2', marginVertical: 12 }, receiptThankYou: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, borderRadius: 11, backgroundColor: '#EEF7F1', padding: 10, marginTop: 12 }, receiptThankYouText: { flex: 1, color: '#35644A', fontSize: 9, lineHeight: 14 },
+  payButton: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, borderRadius: 15, backgroundColor: colors.primaryDark, marginBottom: 12 }, payButtonText: { color: colors.white, fontSize: 12, fontWeight: '800' }, awaitingReview: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderRadius: 13, backgroundColor: '#E9EEFF', padding: 11, marginBottom: 11 }, awaitingReviewText: { flex: 1, color: colors.primaryDark, fontSize: 10, lineHeight: 15, fontWeight: '700' },
   footerNote: { color: colors.muted, fontSize: 9, lineHeight: 14, textAlign: 'center', marginTop: 16, marginHorizontal: 12 },
   emptyCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 11, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 14, marginBottom: 20 }, emptyIcon: { width: 37, height: 37, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryTint }, emptyCopy: { flex: 1 }, emptyTitle: { color: colors.ink, fontSize: 13, fontWeight: '800' }, emptyText: { color: colors.muted, fontSize: 10, lineHeight: 15, marginTop: 4 },
   inlineNotice: { flexDirection: 'row', alignItems: 'center', gap: 9, borderRadius: 14, backgroundColor: colors.cautionTint, paddingHorizontal: 11, paddingVertical: 10, marginVertical: 8 }, noticeCopy: { flex: 1 }, noticeTitle: { color: colors.ink, fontSize: 11, fontWeight: '800' }, noticeText: { color: colors.muted, fontSize: 10, lineHeight: 14, marginTop: 2 }, noticeAction: { minWidth: 42, minHeight: 42, alignItems: 'center', justifyContent: 'center' },

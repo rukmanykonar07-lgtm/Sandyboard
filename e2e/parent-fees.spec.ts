@@ -28,10 +28,19 @@ test('parent can review the fee ledger and request more time', async ({ page }) 
 
   await expect(page.getByRole('heading', { name: 'Fees', exact: true })).toBeVisible();
   await expect(page.getByText('Quarterly fees')).toBeVisible();
-  await expect(page.getByText('TO PAY', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('REMAINING', { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/₹3,250/).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /₹750 overdue\. Review payment options/ })).toBeVisible();
   await expect(page.getByText(/₹500 payment awaiting confirmation/)).toBeVisible();
-  await expect(page.getByText('Online payment isn’t enabled yet')).toBeVisible();
+  await expect(page.getByText('Receipts are confirmed by your centre')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Pay fees' }).click();
+  const paymentSheet = page.getByRole('dialog', { name: 'Choose an invoice to pay' });
+  await expect(paymentSheet.getByText('Overdue · Quarter 4 lab materials')).toBeVisible();
+  await expect(paymentSheet.getByText('Quarter · Quarter 4 tuition')).toBeVisible();
+  await paymentSheet.getByRole('button', { name: 'Open UPI app with this invoice amount' }).click();
+  await expect(paymentSheet.getByText('This centre has not added its UPI ID yet, so payment cannot be opened.')).toBeVisible();
+  await paymentSheet.getByRole('button', { name: 'Close payment options' }).click();
 
   await page.getByRole('button', { name: 'View SB-2026-1118 invoice details' }).click();
   const invoiceSheet = page.getByRole('dialog', { name: 'Invoice details' });
@@ -43,7 +52,9 @@ test('parent can review the fee ledger and request more time', async ({ page }) 
   const receiptSheet = page.getByRole('dialog', { name: 'Payment receipt' });
   await expect(receiptSheet.getByText('₹4,500')).toBeVisible();
   await expect(receiptSheet.getByText('Paid on')).toBeVisible();
-  await expect(receiptSheet.getByText('Confirmed by centre')).toBeVisible();
+  await expect(receiptSheet.getByText('Recorded by centre')).toBeVisible();
+  await expect(receiptSheet.getByText('Student')).toBeVisible();
+  await expect(receiptSheet.getByText('Invoice number')).toBeVisible();
   await receiptSheet.getByRole('button', { name: 'Close receipt' }).click();
 
   await page.getByRole('button', { name: 'Request more time for SB-2026-1118' }).click();

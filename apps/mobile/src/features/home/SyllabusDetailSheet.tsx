@@ -5,7 +5,7 @@ import { BookOpenCheck, CalendarDays, X } from 'lucide-react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { colors } from '@/design/tokens';
 import { dateKey, shortDateLabel, startOfWeek } from './home-date';
-import { summarizeSyllabusProgress } from './syllabus-math';
+import { getSyllabusPercent, summarizeSyllabusProgress } from './syllabus-math';
 import type { ParentLearner, ParentSyllabusProgress } from './home-types';
 
 type Period = 'Today' | 'This week' | 'This month';
@@ -47,7 +47,7 @@ export function SyllabusDetailSheet({ visible, onClose, learner, subjects }: Pro
           <View style={styles.header}>
             <View style={styles.headerIcon}><BookOpenCheck size={19} color={colors.primaryDark} /></View>
             <View style={styles.headerCopy}>
-              <Text style={styles.eyebrow}>LEARNING PROGRESS</Text>
+              <Text style={styles.eyebrow}>SYLLABUS PROGRESS</Text>
               <Text style={styles.title}>{firstName}’s syllabus</Text>
             </View>
             <Pressable onPress={onClose} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Close syllabus details"><X size={19} color={colors.ink} /></Pressable>
@@ -83,16 +83,17 @@ export function SyllabusDetailSheet({ visible, onClose, learner, subjects }: Pro
 
             {subjects.length ? <View style={styles.subjectList}>
               {activity.map(({ subject, count }, index) => {
-                const barWidth = maxCount ? `${Math.round((count / maxCount) * 100)}%` as `${number}%` : '0%';
+                const percent = getSyllabusPercent(count, subject.totalUnits) ?? 0;
+                const barWidth = `${percent}%` as `${number}%`;
                 return <View key={subject.id} style={[styles.subjectRow, index === activity.length - 1 && styles.subjectRowLast]}>
                   <View style={styles.subjectHeader}>
                     <View style={styles.subjectCopy}>
                       <Text style={styles.subjectName}>{subject.subjectName}</Text>
                       <Text style={styles.subjectMeta}>{subject.completedUnits} of {subject.totalUnits} covered overall</Text>
                     </View>
-                    <Text style={styles.subjectActivity}>{count} {count === 1 ? 'unit' : 'units'}</Text>
+                    <View style={styles.activityValue}><Text style={styles.subjectActivity}>{count} {count === 1 ? 'unit' : 'units'}</Text><Text style={styles.activityPercent}>{percent}%</Text></View>
                   </View>
-                  <View style={styles.track} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: Math.max(maxCount, 1), now: count }} accessibilityLabel={`${subject.subjectName}: ${count} units completed ${period.toLowerCase()}`}>
+                  <View style={styles.track} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: Math.max(subject.totalUnits, 1), now: Math.min(count, subject.totalUnits) }} accessibilityLabel={`${subject.subjectName}: ${count} of ${subject.totalUnits} total units completed ${period.toLowerCase()}, ${percent}%`}>
                     <View style={[styles.fill, { width: barWidth }]} />
                   </View>
                   {subject.currentUnit ? <Text style={styles.currentUnit}>Now: {subject.currentUnit}</Text> : null}
@@ -101,7 +102,7 @@ export function SyllabusDetailSheet({ visible, onClose, learner, subjects }: Pro
             </View> : <View style={styles.emptyState}><BookOpenCheck size={20} color={colors.primaryDark} /><Text style={styles.emptyTitle}>No subject plan has been shared</Text><Text style={styles.emptyCopy}>Completed units will appear here when the centre publishes its syllabus.</Text></View>}
 
             {subjects.length && activityTotal === 0 ? <View style={styles.noActivity}><Text style={styles.noActivityTitle}>No units marked complete {period.toLowerCase()}</Text><Text style={styles.noActivityCopy}>The overall coverage above still includes units completed earlier.</Text></View> : null}
-            <Text style={styles.sourceNote}>Activity counts use completion dates shared by the centre. Bars compare subjects within the selected period.</Text>
+            <Text style={styles.sourceNote}>Each bar shows units completed in this period as a share of that subject’s total units. Overall coverage includes units completed earlier.</Text>
           </ScrollView>
         </View>
       </View>
@@ -135,7 +136,7 @@ const styles = StyleSheet.create({
   subjectList: { backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14 },
   subjectRow: { paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#E9EAF0' }, subjectRowLast: { borderBottomWidth: 0 },
   subjectHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 }, subjectCopy: { flex: 1 }, subjectName: { color: colors.ink, fontSize: 14, fontWeight: '800' }, subjectMeta: { color: colors.muted, fontSize: 11, marginTop: 3 },
-  subjectActivity: { color: colors.primaryDark, fontSize: 12, fontWeight: '800' }, track: { height: 8, borderRadius: 99, backgroundColor: '#E5EAF5', overflow: 'hidden', marginTop: 10 }, fill: { height: '100%', borderRadius: 99, backgroundColor: '#3975E8' },
+  activityValue: { alignItems: 'flex-end' }, subjectActivity: { color: colors.primaryDark, fontSize: 12, fontWeight: '800' }, activityPercent: { color: colors.muted, fontSize: 9, fontWeight: '700', marginTop: 2 }, track: { height: 8, borderRadius: 99, backgroundColor: '#E5EAF5', overflow: 'hidden', marginTop: 10 }, fill: { height: '100%', borderRadius: 99, backgroundColor: '#3975E8' },
   currentUnit: { color: colors.primaryDark, fontSize: 11, marginTop: 7 },
   noActivity: { borderRadius: 15, borderWidth: 1, borderColor: '#DCE4F4', backgroundColor: '#EEF3FF', padding: 13, marginTop: 10 }, noActivityTitle: { color: colors.ink, fontSize: 12, fontWeight: '800' }, noActivityCopy: { color: colors.muted, fontSize: 11, lineHeight: 16, marginTop: 3 },
   emptyState: { alignItems: 'center', padding: 22, borderRadius: 17, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }, emptyTitle: { color: colors.ink, fontSize: 14, fontWeight: '800', marginTop: 10 }, emptyCopy: { color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 5 },

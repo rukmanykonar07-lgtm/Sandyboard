@@ -34,7 +34,7 @@ test('parent can review a learner’s weekly and monthly attendance', async ({ p
   await expect(page.getByText('Sample parent view')).toBeVisible();
   await expect(page.getByText('Aayan Sharma', { exact: true })).toBeVisible();
   await expect(page.getByText('WEEKLY ATTENDANCE')).toBeVisible();
-  await expect(page.getByText('Learning progress', { exact: true })).toBeVisible();
+  await expect(page.getByText('Syllabus progress', { exact: true })).toBeVisible();
   await expect(page.getByText('58%', { exact: true })).toBeVisible();
   await expect(page.getByText('7 of 12 units covered')).toBeVisible();
 
@@ -42,7 +42,7 @@ test('parent can review a learner’s weekly and monthly attendance', async ({ p
   const syllabusSheet = page.getByRole('dialog', { name: 'Syllabus coverage' });
   await expect(syllabusSheet).toBeVisible();
   await expect(syllabusSheet.getByText('18')).toBeVisible();
-  await expect(syllabusSheet.getByText('Units completed')).toBeVisible();
+  await expect(syllabusSheet.getByText('Units completed', { exact: true })).toBeVisible();
   await syllabusSheet.getByRole('tab', { name: 'Today' }).click();
   await expect(syllabusSheet.getByText('1 unit', { exact: true })).toBeVisible();
   await syllabusSheet.getByRole('tab', { name: 'This month' }).click();
