@@ -1,0 +1,13 @@
+node_modules/
+**/.tool-home/
+supabase/.temp/
+.expo/
+dist/
+web-build/
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+playwright-report/
+test-results/
+
