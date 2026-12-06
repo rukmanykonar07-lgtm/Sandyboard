@@ -44,7 +44,7 @@ flowchart LR
 | Correct syllabus percentages, term grouping and shared syllabus detail view | Shared syllabus math and sheet, report term selector, Supabase term migration, E2E checks | `30cc3e4` — align syllabus progress and group results by term |
 | This request: fix period-bar scale, rename Home progress heading, distinguish remaining from overdue, improve receipt and add UPI handoff | `ParentHomeScreen.tsx`, `SyllabusDetailSheet.tsx`, `ParentFeesScreen.tsx`, parent E2E specs | `38f7687` — clarify fee states and payment flow |
 | Follow-up alignment: make the sample invoices match the requested ₹3,250 overdue and ₹3,500 upcoming balance | `demo-fees.ts`, fee E2E spec | `b2c30f4` — align sample fees with overdue and upcoming states |
-| Latest request: fix syllabus ratio, show topic lists by term, remove assessment type filters, add overdue/pre-pay choices, ring for unread announcements, and validate the uploaded Gravitation topic file | `SyllabusDetailSheet.tsx`, parent home/reports/fees, `syllabus-engine.ts`, sample catalog, E2E specs and syllabus docs | Current implementation, not yet committed |
+| Latest request: fix syllabus ratio, show topic lists by term, remove assessment type filters, add overdue/pre-pay choices, ring for unread announcements, and validate the uploaded Gravitation topic file | `SyllabusDetailSheet.tsx`, parent home/reports/fees, `syllabus-engine.ts`, sample catalog, E2E specs and syllabus docs | `f24d4df` — correct syllabus topic progress and parent payment filters |
 
 ## Decisions and source of truth
 
