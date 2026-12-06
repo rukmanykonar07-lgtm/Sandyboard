@@ -19,6 +19,8 @@ test('sample Standard 10 Gravitation catalog follows the official chapter outlin
     'Escape velocity',
   ]);
   expect(catalog.topics[0].textbook_section).toContain('1.1 Concept of the gravitational force');
+  expect(catalog.topics[15].classification).toBe('textbook_subsection');
+  expect(catalog.topics[15].textbook_section).toBe('Weightlessness in space');
   expect(catalog.topics[16].classification).toBe('supplementary_textbook_callout');
   expect(findExactDiaryTopicCandidates("Today we taught Kepler's first law", catalog).map((candidate) => candidate.topicId))
     .toContain('MH10_PHY_CH01_T05');
