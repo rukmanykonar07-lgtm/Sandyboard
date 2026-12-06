@@ -33,8 +33,16 @@ test('parent can compare progress and inspect assessment results', async ({ page
   await page.getByRole('button', { name: 'Close details' }).click();
 
   await page.getByRole('button', { name: 'View past results' }).click();
+  const pastResultsSheet = page.getByRole('dialog', { name: 'Past results' });
+  await expect(pastResultsSheet).toBeVisible();
   await expect(page.getByText('+12 percentage points up')).toBeVisible();
   await expect(page.getByText('Aayan · Batch average 75% → 83%')).toBeVisible();
+  await page.getByRole('button', { name: 'Close details' }).click();
+
+  await page.getByRole('button', { name: /Mathematics, \d+% syllabus covered\. View progress details/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Subject progress' })).toBeVisible();
+  await expect(page.getByText('of this subject’s syllabus covered')).toBeVisible();
+  await page.getByRole('button', { name: 'Close details' }).click();
 
   await expect(page.getByText('Aayan explained the last two algebra examples clearly and helped a classmate check their work.').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'View all teacher remarks' })).toBeVisible();

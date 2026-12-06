@@ -49,7 +49,8 @@ export function ParentReportsScreen() {
   const [assessmentKind, setAssessmentKind] = useState<AssessmentKind>('All');
   const [showPastResults, setShowPastResults] = useState(false);
   const [expandedAssessment, setExpandedAssessment] = useState<string | null>(null);
-  const [detailSheet, setDetailSheet] = useState<'assessments' | 'remarks' | null>(null);
+  const [detailSheet, setDetailSheet] = useState<'assessments' | 'remarks' | 'past' | 'subject' | null>(null);
+  const [selectedSubject, setSelectedSubject] = useState<ParentSyllabusProgress | null>(null);
   const [selectedLearnerId, setSelectedLearnerId] = useState<string | null>(null);
   const [learnerPickerOpen, setLearnerPickerOpen] = useState(false);
   const sample = sessionState.status === 'demo';
@@ -159,7 +160,7 @@ export function ParentReportsScreen() {
           <InlineNotice title="Subject progress didn’t load" copy="Your other report sections are still available." onRetry={() => void refetch()} />
         ) : syllabus.length ? (
           <Animated.View entering={entrance(300)} style={styles.subjectCard}>
-            {syllabus.map((subject, index) => <SubjectProgress key={subject.id} subject={subject} last={index === syllabus.length - 1} />)}
+            {syllabus.map((subject, index) => <SubjectProgress key={subject.id} subject={subject} last={index === syllabus.length - 1} onPress={() => { setSelectedSubject(subject); setDetailSheet('subject'); }} />)}
             <Text style={styles.sourceNote}>Coverage is based on units marked complete by the centre.</Text>
           </Animated.View>
         ) : (
@@ -189,16 +190,12 @@ export function ParentReportsScreen() {
               {filteredAssessments.length > 3 ? <Pressable onPress={() => setDetailSheet('assessments')} style={styles.viewResults} accessibilityRole="button"><Text style={styles.viewResultsText}>View all results</Text><ChevronRight size={16} color={colors.primaryDark} /></Pressable> : null}
               {pastComparisons.length ? <>
                 <View style={reportExtraStyles.pastResultsDivider} />
-                <Pressable onPress={() => setShowPastResults(!showPastResults)} style={reportExtraStyles.pastResultsToggle} accessibilityRole="button" accessibilityLabel={showPastResults ? 'Hide past results' : 'View past results'} accessibilityState={{ expanded: showPastResults }}>
+                <Pressable onPress={() => { setShowPastResults(false); setDetailSheet('past'); }} style={reportExtraStyles.pastResultsToggle} accessibilityRole="button" accessibilityLabel="View past results">
                   <View style={reportExtraStyles.pastToggleIcon}><TrendingUp size={15} color={colors.primaryDark} /></View>
                   <View style={reportExtraStyles.pastToggleCopy}><Text style={reportExtraStyles.pastToggleTitle}>Compare past results</Text><Text style={reportExtraStyles.pastToggleHint}>See how repeat subjects have changed</Text></View>
-                  <Text style={reportExtraStyles.pastToggleAction}>{showPastResults ? 'Hide' : 'View'}</Text>
-                  <ChevronDown size={15} color={colors.primaryDark} style={showPastResults ? { transform: [{ rotate: '180deg' }] } : undefined} />
+                  <Text style={reportExtraStyles.pastToggleAction}>View</Text>
+                  <ChevronRight size={15} color={colors.primaryDark} />
                 </Pressable>
-                {showPastResults ? <View style={reportExtraStyles.pastResultsCard}>
-                  {pastComparisons.map((comparison, index) => <PastComparisonRow key={comparison.subject} comparison={comparison} learnerName={firstName} last={index === pastComparisons.length - 1} />)}
-                  <Text style={styles.sourceNote}>{sample ? 'Change is calculated from each subject’s latest two results in the sample roster.' : 'Change and class averages are calculated from published assessment records.'}</Text>
-                </View> : null}
               </> : null}
             </View>
           </>
@@ -234,17 +231,17 @@ export function ParentReportsScreen() {
       <Modal visible={detailSheet !== null} transparent animationType="slide" onRequestClose={() => setDetailSheet(null)} statusBarTranslucent>
         <View style={reportExtraStyles.detailBackdrop}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setDetailSheet(null)} accessibilityRole="button" accessibilityLabel="Close report details" />
-          <View style={reportExtraStyles.detailSheet} accessibilityRole="dialog" accessibilityLabel={detailSheet === 'assessments' ? 'Assessment results' : 'Teacher remarks'}>
+          <View style={reportExtraStyles.detailSheet} accessibilityRole="dialog" accessibilityLabel={detailSheet === 'assessments' ? 'Assessment results' : detailSheet === 'remarks' ? 'Teacher remarks' : detailSheet === 'past' ? 'Past results' : 'Subject progress'}>
             <View style={reportExtraStyles.sheetGrabber} />
             <View style={reportExtraStyles.sheetHeader}>
-              <View style={reportExtraStyles.sheetIcon}>{detailSheet === 'assessments' ? <ClipboardList size={19} color={colors.primaryDark} /> : <MessageCircleHeart size={19} color={colors.primaryDark} />}</View>
+              <View style={reportExtraStyles.sheetIcon}>{detailSheet === 'assessments' || detailSheet === 'past' ? <ClipboardList size={19} color={colors.primaryDark} /> : detailSheet === 'remarks' ? <MessageCircleHeart size={19} color={colors.primaryDark} /> : <BookOpenCheck size={19} color={colors.primaryDark} />}</View>
               <View style={reportExtraStyles.sheetHeaderCopy}>
-                <Text style={reportExtraStyles.sheetTitle} accessibilityRole="header">{detailSheet === 'assessments' ? 'Assessment results' : 'All remarks'}</Text>
-                <Text style={reportExtraStyles.sheetEyebrow}>{detailSheet === 'assessments' ? 'TESTS & EXAMS' : 'TEACHER OBSERVATIONS'}</Text>
+                <Text style={reportExtraStyles.sheetTitle} accessibilityRole="header">{detailSheet === 'assessments' ? 'Assessment results' : detailSheet === 'remarks' ? 'Teacher remarks' : detailSheet === 'past' ? 'Past results' : selectedSubject?.subjectName ?? 'Subject progress'}</Text>
+                <Text style={reportExtraStyles.sheetEyebrow}>{detailSheet === 'assessments' || detailSheet === 'past' ? 'TESTS & EXAMS' : detailSheet === 'remarks' ? 'TEACHER OBSERVATIONS' : 'SYLLABUS COVERAGE'}</Text>
               </View>
               <Pressable onPress={() => setDetailSheet(null)} style={reportExtraStyles.sheetClose} accessibilityRole="button" accessibilityLabel="Close details"><X size={19} color={colors.ink} /></Pressable>
             </View>
-            <Text style={reportExtraStyles.sheetSubtitle}>{detailSheet === 'assessments' ? `${filteredAssessments.length} ${filteredAssessments.length === 1 ? 'result' : 'results'} · newest first` : `${reportRemarks.length} ${reportRemarks.length === 1 ? 'remark' : 'remarks'} · newest first`}</Text>
+            <Text style={reportExtraStyles.sheetSubtitle}>{detailSheet === 'assessments' ? `${filteredAssessments.length} ${filteredAssessments.length === 1 ? 'result' : 'results'} · newest first` : detailSheet === 'remarks' ? `${reportRemarks.length} ${reportRemarks.length === 1 ? 'remark' : 'remarks'} · newest first` : detailSheet === 'past' ? 'How repeat assessments changed over time' : selectedSubject ? `${selectedSubject.completedUnits} of ${selectedSubject.totalUnits} syllabus units covered` : 'Syllabus coverage details'}</Text>
             {detailSheet === 'assessments' ? <View style={styles.filterRow}>
               {(['All', 'Tests', 'Exams'] as AssessmentKind[]).map((kind) => <Pressable key={kind} onPress={() => { setAssessmentKind(kind); setExpandedAssessment(null); }} accessibilityRole="button" accessibilityState={{ selected: assessmentKind === kind }} style={[styles.filter, assessmentKind === kind && styles.filterActive]}><Text style={[styles.filterLabel, assessmentKind === kind && styles.filterLabelActive]}>{kind}</Text></Pressable>)}
             </View> : null}
@@ -259,7 +256,9 @@ export function ParentReportsScreen() {
                   />
                   {!filteredAssessments.length ? <Text style={styles.noFilterResults}>No {assessmentKind.toLowerCase()} have been shared yet.</Text> : null}
                 </View>
-              ) : <View style={styles.notesList}>{reportRemarks.map((remark) => <RemarkRow key={remark.id} remark={remark} />)}</View>}
+              ) : detailSheet === 'remarks' ? <View style={styles.notesList}>{reportRemarks.map((remark) => <RemarkRow key={remark.id} remark={remark} />)}</View>
+              : detailSheet === 'past' ? <View style={reportExtraStyles.pastResultsCard}>{pastComparisons.map((comparison, index) => <PastComparisonRow key={comparison.subject} comparison={comparison} learnerName={firstName} last={index === pastComparisons.length - 1} />)}<Text style={styles.sourceNote}>{sample ? 'Change is calculated from each subject’s latest two results in the sample roster.' : 'Change and class averages are calculated from published assessment records.'}</Text></View>
+              : selectedSubject ? <View style={styles.resultsCard}><SubjectDetail subject={selectedSubject} /></View> : null}
             </ScrollView>
           </View>
         </View>
@@ -329,20 +328,30 @@ function RecentAttendanceCard({ percent, presentCount, total, unavailable }: { p
   </View>;
 }
 
-function SubjectProgress({ subject, last }: { subject: ParentSyllabusProgress; last: boolean }) {
+function SubjectProgress({ subject, last, onPress }: { subject: ParentSyllabusProgress; last: boolean; onPress: () => void }) {
   const pct = subject.totalUnits ? Math.round((subject.completedUnits / subject.totalUnits) * 100) : 0;
   const tint = subject.subjectName.toLowerCase().includes('math') ? '#E8EDFF' : subject.subjectName.toLowerCase().includes('science') ? '#E8F3EC' : '#F6EFE2';
   const mark = subject.subjectName.toLowerCase().includes('math') ? <Text style={styles.mathGlyph}>∑</Text> : subject.subjectName.toLowerCase().includes('science') ? <Atom size={17} color={colors.positive} /> : <BookOpenCheck size={16} color={colors.caution} />;
   return (
-    <View style={[styles.subjectRow, last && styles.subjectRowLast]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${subject.subjectName}, ${pct}% syllabus covered. View progress details`} style={[styles.subjectRow, last && styles.subjectRowLast]}>
       <View style={[styles.subjectMark, { backgroundColor: tint }]}>{mark}</View>
       <View style={styles.subjectContent}>
         <View style={styles.subjectTitleLine}><Text style={styles.subjectName}>{subject.subjectName}</Text><Text style={styles.subjectPct}>{pct}%</Text></View>
         <View style={styles.progressTrack} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: pct }} accessibilityLabel={`${subject.subjectName} syllabus progress`}><View style={[styles.progressFill, { width: `${pct}%` }]} /></View>
         <View style={styles.subjectMeta}><Text style={styles.unitCount}>{subject.completedUnits} of {subject.totalUnits} units</Text>{subject.currentUnit ? <Text style={styles.currentUnit} numberOfLines={1}>Now: {subject.currentUnit}</Text> : null}</View>
       </View>
-    </View>
+      <ChevronRight size={16} color={colors.muted} />
+    </Pressable>
   );
+}
+
+function SubjectDetail({ subject }: { subject: ParentSyllabusProgress }) {
+  const pct = subject.totalUnits ? Math.round((subject.completedUnits / subject.totalUnits) * 100) : 0;
+  return <View style={{ padding: 16 }}><Text style={{ color: colors.ink, fontSize: 32, fontWeight: '800' }}>{pct}%</Text><Text style={{ color: colors.muted, marginTop: 4 }}>of this subject’s syllabus covered</Text><View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${pct}%` }]} /></View><View style={{ marginTop: 18 }}><SubjectDetailLine label="Completed" value={`${subject.completedUnits} units`} /><SubjectDetailLine label="Total syllabus" value={`${subject.totalUnits} units`} /><SubjectDetailLine label="Current unit" value={subject.currentUnit ?? 'Not shared yet'} /></View><Text style={styles.sourceNote}>Coverage reflects units the centre has marked complete.</Text></View>;
+}
+
+function SubjectDetailLine({ label, value }: { label: string; value: string }) {
+  return <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line }}><Text style={{ color: colors.muted }}>{label}</Text><Text style={{ color: colors.ink, fontWeight: '700', flexShrink: 1, textAlign: 'right' }}>{value}</Text></View>;
 }
 
 function AssessmentRow({ assessment, learnerName, expanded, onPress, last }: { assessment: ReportAssessment; learnerName: string; expanded: boolean; onPress: () => void; last: boolean }) {
