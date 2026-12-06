@@ -1,0 +1,91 @@
+import { expect, test } from '@playwright/test';
+import { summarizeSyllabusUnits } from '../apps/mobile/src/features/home/syllabus-utils';
+
+test('syllabus coverage counts completed units and shows the current unit separately', () => {
+  const summary = summarizeSyllabusUnits('math', 'Mathematics', [
+    { id: '1', unit_code: '2.1', title: 'Polynomials', status: 'completed', completed_on: '2026-12-02' },
+    { id: '2', unit_code: '2.2', title: 'Polynomials practice', status: 'in_progress', completed_on: null },
+    { id: '3', unit_code: '3.1', title: 'Linear equations', status: 'planned', completed_on: null },
+  ]);
+
+  expect(summary).toEqual({
+    id: 'math',
+    subjectName: 'Mathematics',
+    completedUnits: 1,
+    totalUnits: 3,
+    percentComplete: 33,
+    currentUnit: '2.2 · Polynomials practice',
+    completedUnitDates: ['2026-12-02'],
+  });
+  expect(summarizeSyllabusUnits('empty', 'English', [])).toBeNull();
+});
+
+test('parent can review a learner’s weekly and monthly attendance', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open sample parent account' }).click();
+
+  await expect(page.getByText('Sample parent view')).toBeVisible();
+  await expect(page.getByText('Aayan Sharma', { exact: true })).toBeVisible();
+  await expect(page.getByText('WEEKLY ATTENDANCE')).toBeVisible();
+  await expect(page.getByText('Learning progress', { exact: true })).toBeVisible();
+  await expect(page.getByText('58%', { exact: true })).toBeVisible();
+  await expect(page.getByText('7 of 12 units covered')).toBeVisible();
+
+  await page.getByRole('button', { name: 'View syllabus coverage details' }).click();
+  const syllabusSheet = page.getByRole('dialog', { name: 'Syllabus coverage' });
+  await expect(syllabusSheet).toBeVisible();
+  await expect(syllabusSheet.getByText('18')).toBeVisible();
+  await expect(syllabusSheet.getByText('Units completed')).toBeVisible();
+  await syllabusSheet.getByRole('tab', { name: 'Today' }).click();
+  await expect(syllabusSheet.getByText('1 unit', { exact: true })).toBeVisible();
+  await syllabusSheet.getByRole('tab', { name: 'This month' }).click();
+  await expect(syllabusSheet.getByRole('tab', { name: 'This month, selected' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close syllabus details' }).click();
+
+  await page.getByRole('button', { name: 'View monthly details' }).click();
+  const monthLabel = page.getByText(/^[A-Za-z]+ \d{4}$/);
+  await expect(monthLabel).toBeVisible();
+  await expect(page.getByText('Recorded this month')).toBeVisible();
+
+  const currentMonth = await monthLabel.textContent();
+  const [monthName, yearText] = (currentMonth ?? '').split(' ');
+  const currentMonthDate = new Date(`${monthName} 1, ${yearText}`);
+  const nextMonth = new Date(currentMonthDate.getFullYear(), currentMonthDate.getMonth() + 1, 1);
+  const expectedNextMonth = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' }).format(nextMonth);
+  await page.getByRole('button', { name: 'Next month' }).click();
+  await expect(monthLabel).toHaveText(expectedNextMonth);
+  await page.getByRole('button', { name: 'Previous month' }).click();
+  await expect(monthLabel).toHaveText(currentMonth ?? '');
+
+  const daysAtGlance = page.getByText('Days at a glance');
+  await daysAtGlance.scrollIntoViewIfNeeded();
+  await expect(daysAtGlance).toBeVisible();
+  await expect(page.getByText('Present', { exact: true }).last()).toBeVisible();
+  await expect(page.getByText('Absent', { exact: true }).last()).toBeVisible();
+
+  await page.getByRole('button', { name: 'Close details' }).click();
+  await page.getByRole('button', { name: /Centre updates/ }).click();
+  await expect(page.getByText('Parent–teacher check-in').last()).toBeVisible();
+  await page.getByRole('button', { name: 'Close announcements' }).click();
+});
+
+test('sample records are clearly labelled and can be exited', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open sample parent account' }).click();
+  await expect(page.getByText('These records are for preview only.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Open account options' }).click();
+  await expect(page.getByText('Previewing sample records on this development build.')).toBeVisible();
+  await page.getByRole('button', { name: 'Exit sample view' }).last().click();
+  await expect(page.getByRole('button', { name: 'Open sample parent account' })).toBeVisible();
+});
+
+test('parent can switch between linked siblings', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open sample parent account' }).click();
+  await page.getByRole('button', { name: 'Choose a child. Currently showing Aayan Sharma' }).click();
+  await expect(page.getByText('Choose a child', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /Mira Sharma/ }).click();
+  await expect(page.getByRole('button', { name: /Currently showing Mira Sharma/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Currently showing Mira Sharma/ }).getByText('Grade 7 · Batch A', { exact: true })).toBeVisible();
+});

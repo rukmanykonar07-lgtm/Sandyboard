@@ -1,0 +1,23 @@
+{
+  "name": "sandyboard",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "overrides": {
+    "minimatch": "11.0.10"
+  },
+  "scripts": {
+    "mobile": "npm run start --workspace @sandyboard/mobile",
+    "mobile:web": "npm run web --workspace @sandyboard/mobile -- --port 8082 --localhost",
+    "typecheck:mobile": "npm run typecheck --workspace @sandyboard/mobile",
+    "test:e2e": "playwright test",
+    "test:e2e:install": "playwright install chromium",
+    "verify:parent-web": "npm run typecheck:mobile && npm run test:e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}

@@ -1,0 +1,52 @@
+import { expect, test } from '@playwright/test';
+import { summarizeInvoicePayments } from '../apps/mobile/src/features/fees/fees-math';
+import type { FeePaymentEvent } from '../apps/mobile/src/features/fees/fees-types';
+
+test('fee balances handle partial payments, pending payments, refunds, and overpayment safely', () => {
+  const makePayment = (id: string, kind: FeePaymentEvent['kind'], status: FeePaymentEvent['status'], amountMinor: number): FeePaymentEvent => ({
+    id, invoiceId: 'invoice-1', kind, status, amountMinor, method: 'upi', currency: 'INR',
+    receiptNumber: null, occurredAt: null, createdAt: '2026-12-06T12:00:00.000Z',
+  });
+  expect(summarizeInvoicePayments(10_000, [
+    makePayment('partial', 'charge', 'settled', 2_500),
+    makePayment('pending', 'charge', 'pending', 2_000),
+  ])).toEqual({ paidMinor: 2_500, balanceMinor: 7_500, pendingMinor: 2_000 });
+  expect(summarizeInvoicePayments(10_000, [
+    makePayment('paid', 'charge', 'settled', 2_500),
+    makePayment('refund', 'refund', 'settled', 1_000),
+  ])).toEqual({ paidMinor: 1_500, balanceMinor: 8_500, pendingMinor: 0 });
+  expect(summarizeInvoicePayments(10_000, [makePayment('overpaid', 'charge', 'settled', 12_000)]))
+    .toEqual({ paidMinor: 10_000, balanceMinor: 0, pendingMinor: 0 });
+  expect(summarizeInvoicePayments(10_000, [makePayment('invalid-refund', 'refund', 'settled', 2_000)]))
+    .toEqual({ paidMinor: 0, balanceMinor: 10_000, pendingMinor: 0 });
+});
+
+test('parent can review the fee ledger and request more time', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open sample parent account' }).click();
+  await page.getByRole('tab', { name: 'Fees tab' }).click();
+
+  await expect(page.getByText('Fees, made clear.')).toBeVisible();
+  await expect(page.getByText(/₹3,250/).first()).toBeVisible();
+  await expect(page.getByText(/₹500 payment awaiting confirmation/)).toBeVisible();
+  await expect(page.getByText('Online payment isn’t enabled yet')).toBeVisible();
+
+  await page.getByRole('button', { name: 'View SB-2026-1118 invoice details' }).click();
+  const invoiceSheet = page.getByRole('dialog', { name: 'Invoice details' });
+  await expect(invoiceSheet.getByText('Lab materials', { exact: true })).toBeVisible();
+  await expect(invoiceSheet.getByText(/₹750/).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Close details' }).click();
+
+  await page.getByRole('button', { name: 'Request more time for SB-2026-1118' }).click();
+  const requestSheet = page.getByRole('dialog', { name: 'Request more time' });
+  await requestSheet.getByRole('button', { name: /\+7 days/ }).click();
+  await requestSheet.getByPlaceholder('Add a short note').fill('I can pay next week.');
+  await requestSheet.getByRole('button', { name: 'Preview payment extension request' }).click();
+  await expect(requestSheet.getByText('Sample requests are only a preview and haven’t been sent to a centre.')).toBeVisible();
+  await page.getByRole('button', { name: 'Close details' }).click();
+
+  await page.getByRole('button', { name: 'Change child. Currently showing Aayan Sharma' }).click();
+  await page.getByRole('button', { name: /Mira Sharma/ }).click();
+  await expect(page.getByRole('button', { name: /Currently showing Mira Sharma/ })).toBeVisible();
+  await expect(page.getByText(/₹3,200/).first()).toBeVisible();
+});

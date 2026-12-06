@@ -1,0 +1,27 @@
+export type ReportAssessment = {
+  id: string;
+  subject: string;
+  unitGroupKey: string | null;
+  unitCode: string | null;
+  unitTitle: string | null;
+  title: string;
+  kind: 'test' | 'exam';
+  date: string;
+  score: number;
+  maximumScore: number;
+  scorePercent: number;
+  classAveragePercent: number;
+  scoredLearners: number;
+  subjectAveragePercent: number;
+  subjectClassAveragePercent: number;
+  subjectAssessmentCount: number;
+  previousScore: number | null;
+  previousMaximumScore: number | null;
+  previousScorePercent: number | null;
+  previousDate: string | null;
+  previousClassAveragePercent: number | null;
+  changePercentagePoints: number | null;
+  overallAveragePercent: number;
+  overallClassAveragePercent: number;
+  totalAssessments: number;
+};

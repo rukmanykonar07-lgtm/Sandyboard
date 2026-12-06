@@ -1,0 +1,89 @@
+{
+  "contract": "Parent portal is a mobile-only daily companion for attendance, academic progress, and fees. The primary mobile target is 375–430 CSS px wide; reports avoid duplicated comparison bars, result history stays inside its section, and fee balances clearly distinguish settled and pending money.",
+  "targetViewports": [
+    "375x812",
+    "390x844",
+    "430x932"
+  ],
+  "accessibility": {
+    "status": "pass",
+    "evidence": "Playwright exercised labelled tab navigation, sibling controls and dialogs in the parent journeys; visible button/tab labels were checked at each target width. 375x812: 0 visibly unnamed buttons/tabs. 390x844: 0 visibly unnamed buttons/tabs. 430x932: 0 visibly unnamed buttons/tabs."
+  },
+  "responsive": {
+    "status": "pass",
+    "evidence": "Captured Home, Reports, and Fees at each target width and checked document/body widths for horizontal overflow. 375x812: document 375px / viewport 375px; body 375px. 390x844: document 390px / viewport 390px; body 390px. 430x932: document 430px / viewport 430px; body 430px."
+  },
+  "contentStates": {
+    "loading": {
+      "status": "not-applicable",
+      "reason": "This rendered evidence run enters the explicitly labelled local sample account after the sign-in screen; network loading is covered by the query hook but was not forced in a production session."
+    },
+    "empty": {
+      "status": "not-applicable",
+      "reason": "The seeded learner has attendance, assessment, and fee records; the parent portal E2E covers populated records, not an unseeded account."
+    },
+    "error": {
+      "status": "not-applicable",
+      "reason": "This run uses local sample records and does not inject backend failures; no user data is submitted."
+    },
+    "partial": {
+      "status": "pass",
+      "evidence": "The fee ledger shows a pending ₹500 payment separately from the settled balance and does not subtract it from the outstanding amount."
+    },
+    "success": {
+      "status": "pass",
+      "evidence": "Sample sign-in, sibling switching, reports navigation, invoice details, and fee extension preview are exercised in passing Playwright journeys."
+    },
+    "permission": {
+      "status": "pass",
+      "evidence": "The sample fee extension flow explicitly says preview requests are not sent; live fee writes require an authenticated linked learner."
+    }
+  },
+  "renderedEvidence": [
+    {
+      "viewport": "375x812",
+      "artifact": "home-375.png",
+      "observation": "Sample parent home rendered; child selector, attendance summary and blue class diary action fit the visible mobile layout."
+    },
+    {
+      "viewport": "375x812",
+      "artifact": "reports-375.png",
+      "observation": "Reports opened with average trend first and no by-subject learner/batch assessment bars in this mobile viewport."
+    },
+    {
+      "viewport": "375x812",
+      "artifact": "fees-375.png",
+      "observation": "Fees opened with balance and invoice summary in the mobile viewport; payment availability is clearly disclosed."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "home-390.png",
+      "observation": "Sample parent home rendered; child selector, attendance summary and blue class diary action fit the visible mobile layout."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "reports-390.png",
+      "observation": "Reports opened with average trend first and no by-subject learner/batch assessment bars in this mobile viewport."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "fees-390.png",
+      "observation": "Fees opened with balance and invoice summary in the mobile viewport; payment availability is clearly disclosed."
+    },
+    {
+      "viewport": "430x932",
+      "artifact": "home-430.png",
+      "observation": "Sample parent home rendered; child selector, attendance summary and blue class diary action fit the visible mobile layout."
+    },
+    {
+      "viewport": "430x932",
+      "artifact": "reports-430.png",
+      "observation": "Reports opened with average trend first and no by-subject learner/batch assessment bars in this mobile viewport."
+    },
+    {
+      "viewport": "430x932",
+      "artifact": "fees-430.png",
+      "observation": "Fees opened with balance and invoice summary in the mobile viewport; payment availability is clearly disclosed."
+    }
+  ]
+}
