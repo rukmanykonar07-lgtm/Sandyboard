@@ -14,6 +14,7 @@ import { useRouter } from 'expo-router';
 import {
   ArrowRight,
   Bell,
+  BookOpenCheck,
   BookOpenText,
   CalendarDays,
   Check,
@@ -37,6 +38,7 @@ import { dateKey, greetingFor, shortDateLabel, weekDays } from './home-date';
 import type { DayStatus, HomeSession, ParentAnnouncement, ParentLearner, ParentRemark, ParentSyllabusProgress } from './home-types';
 import { getSyllabusPercent } from './syllabus-math';
 import { useParentHome } from './use-parent-home';
+import { markAnnouncementRead } from './home-service';
 import { colors, motion, radii, spacing } from '@/design/tokens';
 import { useSession } from '@/providers/SessionProvider';
 
@@ -58,8 +60,17 @@ export function ParentHomeScreen() {
     if (!data?.learners.length) return null;
     return data.learners.find((item) => item.id === selectedLearnerId) ?? data.learners[0];
   }, [data?.learners, selectedLearnerId]);
+  const readReceiptOwner = sessionState.status === 'signed-in' ? sessionState.session.user.id : sessionState.status;
+  useEffect(() => { setReadAnnouncementIds([]); }, [readReceiptOwner]);
   const learnerAnnouncementsForBell = data?.announcements.filter((item) => item.organizationId === learner?.organizationId) ?? [];
-  const hasUnreadAnnouncements = learnerAnnouncementsForBell.some((item) => !readAnnouncementIds.includes(item.id));
+  useEffect(() => {
+    if (!data) return;
+    setReadAnnouncementIds((current) => {
+      const serverRead = data.announcements.filter((item) => item.readAt !== null).map((item) => item.id);
+      return [...new Set([...serverRead, ...current])];
+    });
+  }, [data?.announcements]);
+  const hasUnreadAnnouncements = learnerAnnouncementsForBell.some((item) => !readAnnouncementIds.includes(item.id) && item.readAt === null);
   const bellRotation = useSharedValue(0);
   const bellMotionStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${bellRotation.value}deg` }] }));
   useEffect(() => {
@@ -351,7 +362,15 @@ export function ParentHomeScreen() {
         visible={announcementsOpen}
         announcements={learnerAnnouncements}
         readIds={readAnnouncementIds}
-        onRead={(id) => setReadAnnouncementIds((current) => current.includes(id) ? current : [...current, id])}
+        onRead={(id) => {
+          setReadAnnouncementIds((current) => current.includes(id) ? current : [...current, id]);
+          const announcement = learnerAnnouncements.find((item) => item.id === id);
+          if (announcement && sessionState.status === 'signed-in') {
+            void markAnnouncementRead(id, announcement.organizationId, sessionState.session.user.id).catch((error) => {
+              if (__DEV__) console.warn('[Sandyboard] announcement read receipt was not saved', error);
+            });
+          }
+        }}
         unavailable={data.unavailable.announcements}
         onClose={() => setAnnouncementsOpen(false)}
         onRetry={() => void refetch()}
@@ -362,6 +381,7 @@ export function ParentHomeScreen() {
         email={sessionState.status === 'signed-in' ? sessionState.session.user.email ?? null : null}
         demo={sample}
         onClose={() => setAccountOpen(false)}
+        onTeacherDemo={() => { setAccountOpen(false); router.push('/teacher/syllabus'); }}
         onSignOut={() => {
           setAccountOpen(false);
           void signOut();
@@ -875,12 +895,14 @@ function AccountSheet({
   email,
   demo,
   onClose,
+  onTeacherDemo,
   onSignOut,
 }: {
   visible: boolean;
   email: string | null;
   demo: boolean;
   onClose: () => void;
+  onTeacherDemo: () => void;
   onSignOut: () => void;
 }) {
   return (
@@ -893,6 +915,7 @@ function AccountSheet({
             <Pressable onPress={onClose} style={styles.sheetClose} accessibilityRole="button" accessibilityLabel="Close account options"><X size={19} color={colors.ink} /></Pressable>
           </View>
           {email ? <Text style={styles.accountEmail}>{email}</Text> : <Text style={styles.accountEmail}>Previewing sample records on this development build.</Text>}
+          {demo ? <Pressable onPress={onTeacherDemo} style={styles.signOutButton} accessibilityRole="button"><BookOpenCheck size={17} color={colors.primaryDark} /><Text style={[styles.signOutButtonText, { color: colors.primaryDark }]}>Open teacher sample</Text></Pressable> : null}
           <Pressable onPress={onSignOut} style={({ pressed }) => [styles.signOutButton, pressed && styles.cardPressed]} accessibilityRole="button">
             <LogOut size={17} color={colors.absent} /><Text style={styles.signOutButtonText}>{demo ? 'Exit sample view' : 'Sign out'}</Text>
           </Pressable>

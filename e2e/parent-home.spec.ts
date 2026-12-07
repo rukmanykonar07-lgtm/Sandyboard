@@ -122,3 +122,41 @@ test('home All notes opens the full remarks list', async ({ page }) => {
   await expect(remarksSheet.getByText('Aayan explained the last two algebra examples clearly and helped a classmate check their work.')).toBeVisible();
   await expect(remarksSheet.getByText('Aayan stayed focused through the reading activity and supported his group discussion.')).toBeVisible();
 });
+
+test('teacher sample can edit a term plan and review a partial diary topic safely', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open sample parent account' }).click();
+  await page.getByRole('button', { name: 'Open account options' }).click();
+  await page.getByRole('button', { name: 'Open teacher sample' }).click();
+
+  await expect(page.getByText('Syllabus tracker')).toBeVisible();
+  await expect(page.getByText('Grade 10 · Batch B').last()).toBeVisible();
+  await expect(page.getByText('10 topics', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Term 2' }).click();
+  await page.getByRole('button', { name: 'Save term 2 plan' }).click();
+  await expect(page.getByText(/Term 2 draft saved with 10 topics from \d{4}-\d{2}-\d{2}/)).toBeVisible();
+
+  await page.getByRole('tab', { name: /Diary review/ }).click();
+  const partialSuggestion = page.getByText(/We started Kepler's first law and will continue next class/);
+  await expect(partialSuggestion).toBeVisible();
+  await page.getByTestId('diary-review-diary-003-partial-topic').getByRole('button', { name: 'Confirm complete' }).click();
+  await expect(page.getByText('Reviewed · confirmed').first()).toBeVisible();
+  await page.getByRole('tab', { name: 'Term plan' }).click();
+  await expect(page.getByText('20% covered')).toBeVisible();
+});
+
+test('teacher can publish a typed sample diary and see its topic match in the review queue', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open sample parent account' }).click();
+  await page.getByRole('button', { name: 'Open account options' }).click();
+  await page.getByRole('button', { name: 'Open teacher sample' }).click();
+  await page.getByRole('tab', { name: 'Class diary' }).click();
+
+  await page.getByRole('textbox', { name: 'Class diary lesson' }).fill("Today we taught Kepler's first law.");
+  await page.getByRole('textbox', { name: 'Class diary homework' }).fill('Read the second law for the next class.');
+  await page.getByRole('button', { name: 'Publish sample diary' }).click();
+
+  await expect(page.getByRole('tab', { name: /Diary review/ })).toBeVisible();
+  await expect(page.getByText("Today we taught Kepler's first law.")).toBeVisible();
+  await expect(page.getByTestId(/diary-review-demo-teacher-diary-/).getByText("Kepler's first law", { exact: true })).toBeVisible();
+});

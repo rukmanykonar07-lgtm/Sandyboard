@@ -436,6 +436,34 @@
       "coverage_granularity": "single_topic"
     },
     {
+      "topic_id": "MH10_PHY_CH01_T17",
+      "canonical_name": "Gravitational waves",
+      "textbook_section": "Do you know? — Gravitational waves",
+      "concepts": [
+        "Basic idea of gravitational waves",
+        "Einstein's prediction",
+        "Detection and LIGO"
+      ],
+      "diary_aliases": [
+        "gravitational waves",
+        "Einstein prediction of gravitational waves",
+        "LIGO",
+        "detection of gravitational waves"
+      ],
+      "key_terms": [
+        "gravitational waves",
+        "Einstein",
+        "LIGO",
+        "space-time"
+      ],
+      "formulas": [],
+      "match_exclusions": [
+        "ordinary gravitational force lesson"
+      ],
+      "coverage_granularity": "single_topic",
+      "classification": "supplementary_textbook_callout"
+    },
+    {
       "topic_id": "MH10_PHY_CH01_T13",
       "canonical_name": "Free fall and equations of motion",
       "textbook_section": "Free fall",
@@ -551,7 +579,7 @@
     {
       "topic_id": "MH10_PHY_CH01_T16",
       "canonical_name": "Weightlessness in space",
-      "textbook_section": "Weightlessness in space",
+      "textbook_section": "Do you know? — Weightlessness in space",
       "concepts": [
         "Apparent weightlessness of astronauts",
         "Spacecraft and occupants in gravitational free fall",
@@ -574,34 +602,6 @@
       "formulas": [],
       "match_exclusions": [
         "space missions content unrelated to this chapter"
-      ],
-      "coverage_granularity": "single_topic",
-      "classification": "textbook_subsection"
-    },
-    {
-      "topic_id": "MH10_PHY_CH01_T17",
-      "canonical_name": "Gravitational waves",
-      "textbook_section": "Do you know? — Gravitational waves",
-      "concepts": [
-        "Basic idea of gravitational waves",
-        "Einstein's prediction",
-        "Detection and LIGO"
-      ],
-      "diary_aliases": [
-        "gravitational waves",
-        "Einstein prediction of gravitational waves",
-        "LIGO",
-        "detection of gravitational waves"
-      ],
-      "key_terms": [
-        "gravitational waves",
-        "Einstein",
-        "LIGO",
-        "space-time"
-      ],
-      "formulas": [],
-      "match_exclusions": [
-        "ordinary gravitational force lesson"
       ],
       "coverage_granularity": "single_topic",
       "classification": "supplementary_textbook_callout"

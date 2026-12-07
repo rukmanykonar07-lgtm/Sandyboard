@@ -6,6 +6,11 @@
   // working directory name when running `supabase init`.
   "project_id": "sandyboard",
 
+  "functions": {
+    // The worker uses a dedicated x-worker-secret header. Never put this secret in the app.
+    "process-syllabus-jobs": { "verify_jwt": false }
+  },
+
   "api": {
     "enabled": true,
     // Port to use for the API URL.

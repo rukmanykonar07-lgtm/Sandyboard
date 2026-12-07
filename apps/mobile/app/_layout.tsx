@@ -16,6 +16,7 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
             <Stack.Screen name="index" />
             <Stack.Screen name="(parent)" />
+            <Stack.Screen name="teacher/syllabus" />
           </Stack>
         </SessionProvider>
       </QueryProvider>

@@ -45,6 +45,9 @@ flowchart LR
 | This request: fix period-bar scale, rename Home progress heading, distinguish remaining from overdue, improve receipt and add UPI handoff | `ParentHomeScreen.tsx`, `SyllabusDetailSheet.tsx`, `ParentFeesScreen.tsx`, parent E2E specs | `38f7687` — clarify fee states and payment flow |
 | Follow-up alignment: make the sample invoices match the requested ₹3,250 overdue and ₹3,500 upcoming balance | `demo-fees.ts`, fee E2E spec | `b2c30f4` — align sample fees with overdue and upcoming states |
 | Latest request: fix syllabus ratio, show topic lists by term, remove assessment type filters, add overdue/pre-pay choices, ring for unread announcements, and validate the uploaded Gravitation topic file | `SyllabusDetailSheet.tsx`, parent home/reports/fees, `syllabus-engine.ts`, sample catalog, E2E specs and syllabus docs | `6751f7e` — correct syllabus topic progress and parent payment filters; `2b86117` — correct textbook section labels; `f97910d` — update change map |
+| Current request: build the syllabus tracking engine, real teacher plan/review flow, persistent read receipts, fake class scenarios, and test/fix edge cases | shared `packages/syllabus-engine`, syllabus Supabase migrations and Edge Function, teacher syllabus screen, parent home syllabus/read-receipt services, and Playwright fixtures | Implemented in the working tree; Supabase migration/deployment still needs project access |
+| Current follow-up: inspect the connected Supabase project, use the Expo integration, add durable agent instructions, and resume unfinished engine work and verification | `AGENTS.md`, this change map, `docs/SYLLABUS-ENGINE.md`, syllabus engine, Expo mobile app and Supabase project | Added durable instructions and corrected backend docs. Mobile TypeScript, worker type-check, and Expo web export passed; Playwright remains unverified because its web server stalled before tests started. Remote inventory found an empty database and migration-history drift |
+| Create a full project handoff from the pasted chat and current repository/tool state | `docs/HANDOFF.md`, `AGENTS.md`, this change map | Recorded product requirements, architecture, completed/partial work, live Supabase inventory and drift, Graphify outputs, connector/skill visibility, Git status, verification evidence and prioritized roadmap. No app/database behavior changed |
 
 ## Decisions and source of truth
 
@@ -61,4 +64,12 @@ flowchart LR
 
 For each user request, record a short request summary, affected files or services, validation performed, and resulting implementation commit hash. Keep user-message summaries concise and do not copy private credentials or personal data here. The entries above cover the user-facing commits currently in this repository; routine documentation-only edits are visible in Git history.
 
-Latest validation: `npm run verify:parent-web` passed TypeScript and all 10 Playwright checks, including ratio calculations (6/10, 5/9, 7/12), duplicate-evidence handling, catalog outline, topic expansion, term-only results, and fee tabs.
+Latest recorded validation: mobile TypeScript and Deno worker type-check passed; `npx expo export --platform web --output-dir .expo/verification-export --no-minify --max-workers 1` bundled all routes. Chromium installation completed. A fresh `npm run verify:app` reached Playwright but stalled before the web server/test run became available; the suite is not verified in this session. The 18-test suite covers realistic diary edge cases, unique topic calculations, uncertain and partial suggestions, retry/idempotency, parent progress, and teacher plan, review, and typed-diary flows.
+
+## Live backend inventory — 2026-12-07
+
+- Supabase project `Sandyboard` (`pllvfzmhrixthtvammcq`) is `ACTIVE_HEALTHY` on PostgreSQL 17.
+- The live `public` schema has 21 tables. Exact counts for all 21 are zero; RLS is enabled on every listed table. `auth.users`, Storage buckets, and Storage objects also have zero rows.
+- Three public functions exist: `get_parent_assessment_report`, `get_parent_assessment_terms`, and `get_parent_assessment_units`. There are no public views and no deployed Edge Functions.
+- Nine remote migration records are present. The local syllabus engine and Gravitation seed migrations (`20261207130000` and `20261207140000`) are absent remotely.
+- Three related remote migration IDs differ from the local filename prefixes: `fees_and_assessment_units` (remote `20261206101542`, local `20261206110000`), `parent_assessment_unit_details` (remote `20261206101545`, local `20261206153000`), and `restrict_parent_assessment_unit_rows` (remote `20261206104034`, local `20261206170000`). Reconcile these before any migration push; no remote writes have been made.

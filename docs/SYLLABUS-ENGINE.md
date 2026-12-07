@@ -32,7 +32,7 @@ flowchart LR
 
 ## Term changes and mismatches
 
-- A plan is a versioned snapshot. Publishing a replacement creates a new version; older plans and diary evidence stay available for history.
+- A plan is a versioned snapshot with an explicit start date. Publishing a replacement creates a new version; older plans stay archived. Reprocessing is limited to diaries dated on or after the selected start date, so a late term update can backfill that term without counting earlier teaching.
 - Diary evidence is stored independently of the currently selected term. If it matches a catalog topic outside the active plan, keep it as an unassigned candidate and ask the teacher whether the plan needs an update. Do not guess that a new term started or silently add it to the denominator.
 - When a teacher publishes the new plan, re-evaluate retained candidate evidence against that version. Accepted evidence for a selected topic can then count once.
 - Multiple teachers can contribute evidence for the same topic. Count the topic once, while retaining all source entries for an audit trail.
@@ -46,11 +46,35 @@ flowchart LR
 - Confidence cutoffs must be measured on real teacher diary examples before enabling any automatic acceptance. The current exact-match helper only creates suggestions; it does not accept evidence or update a database.
 - Text and PDF ingestion should run in a background job with file validation, OCR where needed, deduplication, retry/backoff, dead-letter visibility and teacher correction. Do not block the teacher’s diary submission on AI availability.
 
-## Current implementation and gaps
+## Implemented flow
 
-- Parent cards show the total selected-topic ratio. The detail sheet separates recent completions from overall progress and opens each subject into completed, in-progress and remaining topic lists.
-- The shared helper `syllabus-engine.ts` validates the catalog, calculates distinct accepted-topic progress and suggests exact title/alias matches. Tests cover duplicates, pending decisions, excluded event types and the 6/10, 5/9 and 7/12 examples.
-- The sample Standard 10 Gravitation JSON is stored under `apps/mobile/src/features/syllabus/catalogs/` for validation and prototype data. Current Supabase production rows still come from the legacy `syllabus_units` table, which has no term-version or topic-catalog relation. The new matching helper is not an AI model, worker, OCR pipeline or persistent evidence service.
-- Before production diary-based progress, add the term-version, selected-topic, evidence/review, durable job and guardian read-receipt tables with row-level security; wire the teacher review screen and matching worker; then migrate existing syllabus rows. Keep old versions for audit.
-- The notification bell currently animates without sound for up to 90 seconds while announcements are present, and stops when the parent opens the announcements sheet. Read state is currently screen-local; persistent per-parent read receipts and alerts need a database migration/service before the behaviour can survive app restarts or support alerts.
+- The migration `20261207130000_syllabus_engine.sql` adds textbook catalogs, immutable published term-plan versions, selected topics, diary matching jobs, topic evidence, teacher review RPCs, a parent progress view, and per-guardian announcement read receipts. RLS limits staff to assigned subjects, parents to published plans and accepted evidence for linked learners, and read receipts to the guardian who created them.
+- `20261207140000_seed_gravitation_catalog.sql` loads the provided Standard 10 Gravitation example into the catalog tables. Its 17 topic records are app tracking units, not official textbook numbering. The seven grouped chapter headings were checked against the official Balbharati outline; the topics follow chapter order, with Weightlessness in space and Gravitational waves identified as supplementary callouts.
+- A published class diary creates a deduplicated durable job. `process-syllabus-jobs` uses exact textbook aliases by default and can request structured suggestions from OpenAI when configured. Model confidence never approves a claim. Only literal diary quotes, allowed topic IDs and explicit teaching wording can qualify for automatic confirmation. Partial teaching, revision, question practice, homework, tests, future plans and uncertain wording do not increase completed progress.
+- The teacher screen supports term-plan selection, term start date, publishing, pending suggestion review and explicit confirmation of a partial topic as complete. A single plan is active for each batch and subject; the previous version is archived for review. Publishing queues eligible historical diaries again so the chosen start date can be backfilled. The sample path contains realistic diary edge cases and stays local to the development preview.
+- Parent progress reads the active published plan and counts distinct accepted teaching topics. Legacy `syllabus_units` are used only when no topic plan is published for that class and subject.
+- Announcement receipts are stored per guardian. A tap marks the item read in the app immediately, then saves that state in Supabase; a later fetch restores it.
+
+## Deploy and configure
+
+The live project is now accessible through the Supabase connector. Project `Sandyboard` (`pllvfzmhrixthtvammcq`) is healthy, but the syllabus engine is not deployed: the live database has 21 empty public tables, no curriculum catalog tables, and no Edge Functions. The current local engine migrations are `20261207130000_syllabus_engine.sql` and `20261207140000_seed_gravitation_catalog.sql`.
+
+Before applying them, reconcile local migration filenames with Supabase's nine recorded migration versions. Three fees/assessment migrations have matching names but different remote IDs and local filename prefixes; details are in `docs/CHANGE-MAP.md`. Do not push migrations until this drift is explained and the final migration set is reviewed. No remote changes were made during the inventory.
+
+After migration history is reconciled:
+
+1. Apply the reviewed syllabus schema and sample catalog to the intended Supabase project.
+2. Verify the new tables, RLS policies, progress view, queue RPCs, and sample topic rows with read-only queries and role-specific tests.
+3. Deploy `process-syllabus-jobs`. Add `SYLLABUS_WORKER_SECRET` to Edge Function secrets. Add `OPENAI_API_KEY` only if meaning-based matching is desired; exact alias matching still runs without it. Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions. Never put the worker secret, model key, or service-role key in Expo/mobile environment variables.
+4. Configure a Supabase scheduled function to POST to the function URL with the `x-worker-secret` header. A short schedule drains the durable queue in small batches. Do not expose the secret in source control or app logs.
+5. Confirm a teacher has an assigned `batch_subjects` record, the correct catalog is loaded, and each parent has a guardian link before checking real role-scoped data.
+
+Local Playwright and type checks do not prove live SQL/RLS/worker behavior. The remote integration checks above are still outstanding.
+
+## Known limits to resolve before broad rollout
+
+- The uploaded catalog covers one Science chapter only. Each standard, subject, book edition, language and term needs its own verified catalog. Do not treat its sample aliases as a complete language model.
+- The current upload path processes published text diary entries; PDF extraction/OCR and voice transcription are not part of this worker.
+- A teacher must explicitly publish each new term plan. Out-of-plan diary topics are retained as review items; the engine will not silently infer calendar term boundaries.
+- The browser E2E suite exercises local preview flows and pure engine rules. It does not prove that the remote migration, RLS policies, scheduled function, OpenAI credentials, native notification behavior or real guardian/teacher roles work. Those need a Supabase integration environment and native-device checks.
 

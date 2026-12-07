@@ -43,6 +43,7 @@ export type ParentAnnouncement = {
   title: string;
   body: string;
   publishedAt: string;
+  readAt: string | null;
 };
 
 export type ParentSyllabusTopic = {

@@ -63,6 +63,15 @@ export type Database = {
           },
         ]
       }
+      announcement_reads: {
+        Row: { announcement_id: string; organization_id: string; guardian_user_id: string; read_at: string }
+        Insert: { announcement_id: string; organization_id: string; guardian_user_id: string; read_at?: string }
+        Update: { announcement_id?: string; organization_id?: string; guardian_user_id?: string; read_at?: string }
+        Relationships: [
+          { foreignKeyName: "announcement_reads_announcement_id_organization_id_fkey"; columns: ["announcement_id", "organization_id"]; isOneToOne: false; referencedRelation: "announcements"; referencedColumns: ["id", "organization_id"] },
+          { foreignKeyName: "announcement_reads_guardian_user_id_fkey"; columns: ["guardian_user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+        ]
+      }
       attendance_records: {
         Row: {
           batch_id: string
@@ -836,7 +845,24 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      parent_syllabus_topic_progress: {
+        Row: {
+          organization_id: string
+          batch_id: string
+          subject_id: string
+          plan_version_id: string
+          term_number: number
+          academic_year: string
+          subject_name: string
+          topic_id: string
+          sequence_order: number
+          topic_title: string
+          topic_code: string
+          progress_status: string
+          completed_on: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       get_parent_assessment_report: {

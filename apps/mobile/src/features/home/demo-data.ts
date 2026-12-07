@@ -113,6 +113,7 @@ export function createDemoHomeSnapshot(now = new Date()): ParentHomeSnapshot {
         title: 'Parent–teacher check-in',
         body: 'Your next progress conversation is planned for Friday, 11 December. Your centre will share the time shortly.',
         publishedAt: `${dateKey(addDays(monday, -1))}T10:00:00.000Z`,
+        readAt: null,
       },
     ],
     syllabus: [
