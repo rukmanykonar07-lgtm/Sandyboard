@@ -204,18 +204,32 @@ export function SignInScreen() {
         </Animated.View>
 
         {__DEV__ ? (
-          <Pressable
-            onPress={() => {
-              startDemo();
-              router.replace('/(parent)/home');
-            }}
-            style={({ pressed }) => [styles.demoButton, pressed && styles.pressed]}
-            accessibilityRole="button"
-            accessibilityLabel="Open sample parent account"
-          >
-            <Text style={styles.demoTitle}>Explore a sample parent view</Text>
-            <Text style={styles.demoCopy}>Clearly labelled sample records · only on this development build</Text>
-          </Pressable>
+          <View style={styles.demoChoices}>
+            <Pressable
+              onPress={() => {
+                startDemo();
+                router.replace('/(parent)/home');
+              }}
+              style={({ pressed }) => [styles.demoButton, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel="Open sample parent account"
+            >
+              <Text style={styles.demoTitle}>Explore a sample parent view</Text>
+              <Text style={styles.demoCopy}>Clearly labelled sample records · only on this development build</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                startDemo();
+                router.replace('/teacher');
+              }}
+              style={({ pressed }) => [styles.teacherDemoButton, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel="Open sample teacher workspace"
+            >
+              <Text style={styles.teacherDemoTitle}>Explore the teacher workspace</Text>
+              <Text style={styles.teacherDemoCopy}>Fictional class and student records · demo only</Text>
+            </Pressable>
+          </View>
         ) : null}
 
         <Text style={styles.footer}>A calmer way to stay in the loop.</Text>
@@ -349,8 +363,12 @@ const styles = StyleSheet.create({
   securityNote: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6, marginTop: 20 },
   securityIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.positiveTint, alignItems: 'center', justifyContent: 'center' },
   securityCopy: { flex: 1, color: colors.muted, fontSize: 13, lineHeight: 19 },
+  demoChoices: { gap: 9 },
   demoButton: { marginTop: 26, minHeight: 62, borderRadius: 16, paddingHorizontal: 15, paddingVertical: 12, borderWidth: 1, borderColor: '#CFD5F2', backgroundColor: '#F0F2FC' },
   demoTitle: { color: colors.primaryDark, fontSize: 14, fontWeight: '700' },
   demoCopy: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 3 },
+  teacherDemoButton: { minHeight: 58, borderRadius: 16, paddingHorizontal: 15, paddingVertical: 11, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  teacherDemoTitle: { color: colors.ink, fontSize: 13, fontWeight: '700' },
+  teacherDemoCopy: { color: colors.muted, fontSize: 11, lineHeight: 16, marginTop: 3 },
   footer: { color: '#879087', fontSize: 12, textAlign: 'center', marginTop: 'auto', paddingTop: 28 },
 });

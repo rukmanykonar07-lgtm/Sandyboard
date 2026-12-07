@@ -1,13 +1,15 @@
 # Sandyboard
 
-Sandyboard uses Expo and React Native for the mobile parent and teacher portals, and Supabase for authentication and data. This repository currently includes the parent portal sample, database-backed parent home flows, term-based syllabus tracking foundations, and a teacher syllabus plan/review screen. The centre admin portal is not implemented yet.
+Sandyboard uses Expo and React Native for the mobile parent and teacher portals, and Supabase for authentication and data. This repository includes parent portal flows, syllabus tracking foundations, a teacher syllabus plan/review screen, and a clearly labelled local teacher-workspace demo. The centre admin portal is not implemented yet.
 
 ## Run the parent app
 
 1. Install Node.js LTS and the project dependencies with `npm install`.
 2. Create `apps/mobile/.env.local` with `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Never put a Supabase service-role key in a mobile app.
 3. Start the native app with `npm run mobile`, or start the local browser preview with `npm run mobile:web`.
-4. In development only, choose **Explore a sample parent view** to preview clearly labelled fictional records. This fixture is generated in app code and is never sent to Supabase.
+4. In development only, choose **Explore a sample parent view** or **Explore the teacher workspace** to preview clearly labelled fictional records. The teacher workspace can also be opened directly at `/teacher`. These fixtures stay local and are never sent to Supabase.
+
+The teacher workspace demo has two pages: **Daily update** for editable attendance, diary, syllabus-review, homework, and private follow-up suggestions; and **My workspace** for teacher check-in, local work history, leave requests, announcements, and replies. These are local preview interactions and do not write to Supabase. The sample note is organized by local rules, not an LLM. Voice recording and speech transcription are not connected.
 
 The browser build is for local design review and Playwright. Native builds store the Supabase session with Expo SecureStore; browser preview sessions stay in memory.
 
