@@ -41,13 +41,14 @@ import { useParentHome } from './use-parent-home';
 import { markAnnouncementRead } from './home-service';
 import { colors, motion, radii, spacing } from '@/design/tokens';
 import { useSession } from '@/providers/SessionProvider';
+import { useParentLearnerSelection } from '@/providers/ParentLearnerProvider';
 
 export function ParentHomeScreen() {
   const router = useRouter();
   const reducedMotion = useReducedMotion();
   const { state: sessionState, signOut } = useSession();
   const { data, isLoading, isError, isRefetching, refetch } = useParentHome();
-  const [selectedLearnerId, setSelectedLearnerId] = useState<string | null>(null);
+  const { selectedLearnerId, setSelectedLearnerId } = useParentLearnerSelection();
   const [selectedDay, setSelectedDay] = useState(() => dateKey(new Date()));
   const [attendanceOpen, setAttendanceOpen] = useState(false);
   const [syllabusOpen, setSyllabusOpen] = useState(false);

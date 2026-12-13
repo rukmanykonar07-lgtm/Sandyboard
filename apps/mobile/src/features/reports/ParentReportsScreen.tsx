@@ -42,6 +42,7 @@ import { createDemoRemarks, formatResultAge, type DemoAssessment } from './demo-
 import { SyllabusDetailSheet } from '@/features/home/SyllabusDetailSheet';
 import type { ReportAssessment } from './report-types';
 import { useParentAssessments } from './use-parent-assessments';
+import { useParentLearnerSelection } from '@/providers/ParentLearnerProvider';
 
 type TermAssessmentGroup = { key: string; termNumber: number | null; title: string; assessments: ReportAssessment[] };
 
@@ -56,7 +57,7 @@ export function ParentReportsScreen() {
   const [detailSheet, setDetailSheet] = useState<'assessments' | 'remarks' | 'past' | 'unit' | null>(null);
   const [syllabusOpen, setSyllabusOpen] = useState(false);
   const [selectedTermGroup, setSelectedTermGroup] = useState<TermAssessmentGroup | null>(null);
-  const [selectedLearnerId, setSelectedLearnerId] = useState<string | null>(null);
+  const { selectedLearnerId, setSelectedLearnerId } = useParentLearnerSelection();
   const [learnerPickerOpen, setLearnerPickerOpen] = useState(false);
   const sample = sessionState.status === 'demo';
   const entrance = (delay: number) => reducedMotion ? undefined : FadeInDown.duration(motion.standard).delay(delay);

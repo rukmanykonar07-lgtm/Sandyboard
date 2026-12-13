@@ -12,5 +12,5 @@ const familiesByWeight: Record<string, string> = {
 export function AppText(props: TextProps) {
   const flattened = StyleSheet.flatten(props.style);
   const weight = String(flattened?.fontWeight ?? '400');
-  return <NativeText {...props} style={[props.style, { fontFamily: familiesByWeight[weight] ?? 'Inter_400Regular' }]} />;
+  return <NativeText {...props} style={[props.style, { fontFamily: flattened?.fontFamily ?? familiesByWeight[weight] ?? 'Inter_400Regular' }]} />;
 }

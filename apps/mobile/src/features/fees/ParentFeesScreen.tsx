@@ -43,6 +43,7 @@ import { submitFeeExtensionRequest } from './fees-service';
 import { summarizeInvoicePayments } from './fees-math';
 import type { FeeExtensionRequest, FeeInvoice, FeePaymentEvent, ParentFeeLedger } from './fees-types';
 import { useParentFees } from './use-parent-fees';
+import { useParentLearnerSelection } from '@/providers/ParentLearnerProvider';
 
 type InvoiceState = {
   paidMinor: number;
@@ -59,7 +60,7 @@ export function ParentFeesScreen() {
   const { state: sessionState } = useSession();
   const queryClient = useQueryClient();
   const { data: home, isLoading: homeLoading, isError: homeError, refetch: refetchHome } = useParentHome();
-  const [selectedLearnerId, setSelectedLearnerId] = useState<string | null>(null);
+  const { selectedLearnerId, setSelectedLearnerId } = useParentLearnerSelection();
   const [learnerPickerOpen, setLearnerPickerOpen] = useState(false);
   const [activeSheet, setActiveSheet] = useState<{ kind: 'details' | 'request'; invoice: FeeInvoice } | null>(null);
   const [selectedReceipt, setSelectedReceipt] = useState<FeePaymentEvent | null>(null);
@@ -127,6 +128,12 @@ export function ParentFeesScreen() {
     const state = invoiceStates.get(invoice.id)!;
     return state.overdue ? sum + state.balanceMinor : sum;
   }, 0);
+  const openOverduePaymentOptions = () => {
+    setPaymentCategory('overdue');
+    setSelectedPaymentInvoiceId(overdueInvoices[0]?.id ?? null);
+    setPaymentError(null);
+    setPaymentSheetOpen(true);
+  };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -173,9 +180,14 @@ export function ParentFeesScreen() {
             <View style={styles.balanceBottom}><Text style={styles.balanceBottomText}>{ledger.invoices.length} published {ledger.invoices.length === 1 ? 'invoice' : 'invoices'}</Text><ShieldCheck size={15} color="#CBD9F7" /><Text style={styles.balanceBottomText}>Centre verified</Text></View>
           </Animated.View>
 
-          {overdueAmount > 0 ? <Pressable onPress={() => { setPaymentCategory('overdue'); setSelectedPaymentInvoiceId(overdueInvoices[0]?.id ?? null); setPaymentError(null); setPaymentSheetOpen(true); }} style={({ pressed }) => [styles.overdueCard, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={`${formatMoney(overdueAmount, primaryTotals.currency)} overdue. Review payment options`}>
-            <View style={styles.overdueIcon}><AlertTriangle size={18} color="#B4232C" /></View><View style={styles.overdueCopy}><Text style={styles.overdueLabel}>OVERDUE</Text><Text style={styles.overdueAmount}>{formatMoney(overdueAmount, primaryTotals.currency)}</Text><Text style={styles.overdueHint}>Past the invoice due date · review payment options</Text></View><ChevronRight size={18} color="#B4232C" />
-          </Pressable> : null}
+          {overdueAmount > 0 ? <View style={styles.overdueCard}>
+            <Pressable onPress={openOverduePaymentOptions} style={({ pressed }) => [styles.overdueInfo, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={`${formatMoney(overdueAmount, primaryTotals.currency)} overdue. Review payment options`}>
+              <View style={styles.overdueIcon}><AlertTriangle size={18} color="#B4232C" /></View><View style={styles.overdueCopy}><Text style={styles.overdueLabel}>OVERDUE</Text><Text style={styles.overdueAmount}>{formatMoney(overdueAmount, primaryTotals.currency)}</Text><Text style={styles.overdueHint}>Past the invoice due date · review payment options</Text></View>
+            </Pressable>
+            <Pressable onPress={openOverduePaymentOptions} style={({ pressed }) => [styles.overduePayButton, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel="Pay now">
+              <Text style={styles.overduePayButtonText}>Pay now</Text>
+            </Pressable>
+          </View> : null}
 
           <Animated.View entering={entrance(195)} style={styles.summaryRow}>
             <SummaryMetric label="BILLED" value={formatMoney(primaryTotals.billed, primaryTotals.currency)} tone="blue" />
@@ -485,7 +497,7 @@ const styles = StyleSheet.create({
   metricCard: { flex: 1, minWidth: 0, minHeight: 75, justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 10, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   metricLabel: { color: colors.muted, fontSize: 8, letterSpacing: 0.65, fontWeight: '800' },
   metricValue: { color: colors.primaryDark, fontSize: 14, fontWeight: '800', marginTop: 6 }, metricGreen: { color: colors.positive }, metricAmber: { color: colors.caution }, metricRed: { color: '#A83F45' },
-  overdueCard: { minHeight: 78, flexDirection: 'row', alignItems: 'center', gap: 11, borderRadius: 17, borderWidth: 1, borderColor: '#F1C3C5', backgroundColor: '#FFF0F0', paddingHorizontal: 13, paddingVertical: 11, marginBottom: 12 }, overdueIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#FFE0E1' }, overdueCopy: { flex: 1 }, overdueLabel: { color: '#A11C27', fontSize: 9, fontWeight: '900', letterSpacing: 0.8 }, overdueAmount: { color: '#A11C27', fontSize: 18, fontWeight: '900', marginTop: 2 }, overdueHint: { color: '#7C3338', fontSize: 9, marginTop: 2 },
+  overdueCard: { minHeight: 78, flexDirection: 'row', alignItems: 'center', gap: 11, borderRadius: 17, borderWidth: 1, borderColor: '#F1C3C5', backgroundColor: '#FFF0F0', paddingHorizontal: 13, paddingVertical: 11, marginBottom: 12 }, overdueInfo: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 11 }, overdueIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#FFE0E1' }, overdueCopy: { flex: 1, minWidth: 0 }, overdueAmount: { color: '#A11C27', fontSize: 18, fontWeight: '900', marginTop: 2 }, overdueLabel: { color: '#A11C27', fontSize: 9, fontWeight: '900', letterSpacing: 0.8 }, overdueHint: { color: '#7C3338', fontSize: 9, marginTop: 2 }, overduePayButton: { minHeight: 36, justifyContent: 'center', alignItems: 'center', borderRadius: 10, backgroundColor: '#A11C27', paddingHorizontal: 11 }, overduePayButtonText: { color: colors.white, fontSize: 10, fontWeight: '800' },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4, marginBottom: 10 },
   sectionIcon: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cautionTint },
   sectionCopy: { flex: 1 }, sectionTitle: { ...typeScale.sectionTitle, color: colors.ink }, sectionDetail: { color: colors.muted, fontSize: 10, lineHeight: 14, marginTop: 2 },

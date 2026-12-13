@@ -229,6 +229,19 @@ export function SignInScreen() {
               <Text style={styles.teacherDemoTitle}>Explore the teacher workspace</Text>
               <Text style={styles.teacherDemoCopy}>Fictional class and student records · demo only</Text>
             </Pressable>
+            <Pressable
+              onPress={() => {
+                startDemo();
+                // Expo's generated route types refresh when the dev server scans app/admin.
+                router.replace('/admin' as never);
+              }}
+              style={({ pressed }) => [styles.teacherDemoButton, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel="Open sample admin portal"
+            >
+              <Text style={styles.teacherDemoTitle}>Explore the admin overview</Text>
+              <Text style={styles.teacherDemoCopy}>Fictional centre operations · demo only · no database writes</Text>
+            </Pressable>
           </View>
         ) : null}
 

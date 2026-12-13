@@ -10,13 +10,14 @@ import { useParentHome } from '@/features/home/use-parent-home';
 import { addDays, dateFromKey, dateKey, fullDateLabel, monthDays, monthLabel, startOfWeek } from '@/features/home/home-date';
 import type { HomeSession } from '@/features/home/home-types';
 import { colors, motion, radii, spacing } from '@/design/tokens';
+import { useParentLearnerSelection } from '@/providers/ParentLearnerProvider';
 
 const weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 export default function DiaryRoute() {
   const { data, isLoading, isError, isRefetching, refetch } = useParentHome();
   const reducedMotion = useReducedMotion();
-  const [selectedLearnerId, setSelectedLearnerId] = useState<string | null>(null);
+  const { selectedLearnerId, setSelectedLearnerId } = useParentLearnerSelection();
   const [selectedDay, setSelectedDay] = useState(() => dateKey(new Date()));
   const [visibleMonth, setVisibleMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1, 12));
   const [monthOpen, setMonthOpen] = useState(false);

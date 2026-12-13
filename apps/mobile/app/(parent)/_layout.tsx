@@ -3,6 +3,7 @@ import { BookOpen, ChartNoAxesCombined, House, WalletCards } from 'lucide-react-
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/design/tokens';
 import { useSession } from '@/providers/SessionProvider';
+import { ParentLearnerProvider } from '@/providers/ParentLearnerProvider';
 
 export default function ParentTabs() {
   const { state } = useSession();
@@ -11,6 +12,7 @@ export default function ParentTabs() {
   if (state.status !== 'signed-in' && state.status !== 'demo') return <Redirect href="/" />;
 
   return (
+    <ParentLearnerProvider>
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -46,5 +48,6 @@ export default function ParentTabs() {
         options={{ title: 'Fees', tabBarAccessibilityLabel: 'Fees tab', tabBarIcon: ({ color, size }) => <WalletCards size={size} color={color} strokeWidth={1.9} /> }}
       />
     </Tabs>
+    </ParentLearnerProvider>
   );
 }

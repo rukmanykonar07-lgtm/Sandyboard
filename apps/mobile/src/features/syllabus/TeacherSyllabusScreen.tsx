@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, BookOpenCheck, Check, CircleHelp, Clock3, RotateCcw, Send, ShieldCheck } from 'lucide-react-native';
 import catalogJson from './catalogs/MH_SSC_Standard10_SciencePart1_Chapter01_Gravitation.json';
 import { syllabusDemoClass, syllabusDemoDiaryScenarios } from './syllabus-demo-data';
@@ -13,13 +13,16 @@ import { supabase } from '@/lib/supabase';
 import { classifyDiaryEvent, decideDiaryEvidence, findExactDiaryTopicCandidates, isSpecificExactSyllabusLabel, type DiaryEvent } from '../../../../../packages/syllabus-engine/src/index';
 
 type CatalogTopic = { id: string; canonical_name: string; textbook_section: string; aliases: string[]; concepts: string[]; scope: string };
-type Catalog = { id: string; standard_id: string; subject_display_name: string; chapter_display_name: string };
+type Catalog = { id: string; standard_id: string; subject_id: string; subject_display_name: string; chapter_display_name: string };
 type TeachingAssignment = { organization_id: string; batch_id: string; subject_id: string; batch_name: string; grade_label: string | null; academic_year: string | null; subject_name: string };
+type ProgressSummary = { key: string; batch_id: string; subject_id: string; grade_label: string | null; batch_name: string; subject_name: string; term_number: number; completed: number; total: number; inProgress: number; percent: number };
 type Evidence = { id: string; topic_id: string | null; event_kind: string; review_state: string; source_excerpt: string; explanation: string; model_confidence: number | null; topic_name: string | null; session_date: string | null };
 type Workspace = { assignments: TeachingAssignment[]; catalogs: Catalog[] };
 type DiarySession = { id: string; session_date: string; starts_at: string | null; diary_id: string | null; taught_summary: string; homework: string | null; published_at: string | null };
 
 const demoTopics = (catalogJson as unknown as { topics: Array<{ topic_id: string; canonical_name: string; textbook_section: string; diary_aliases: string[]; concepts: string[]; classification?: string }> }).topics;
+const demoCoreTopics = demoTopics.filter((topic) => topic.classification !== 'supplementary_textbook_callout');
+const demoChapterId = (catalogJson as unknown as { curriculum: { chapter_display_name: string } }).curriculum.chapter_display_name;
 const scenarioReasons: Record<string, string> = {
   'diary-001-first-coverage': 'Exact textbook alias and explicit teaching language.',
   'diary-002-duplicate-continued-coverage': 'Same topic on another day; this stays one completed topic in the total.',
@@ -56,7 +59,7 @@ async function getWorkspace(userId: string): Promise<Workspace> {
   const [{ data: assignments, error: assignmentError }, { data: catalogs, error: catalogError }] = await Promise.all([
     db.from('batch_subjects').select('organization_id,batch_id,subject_id,batch:batches!inner(name,grade_label,academic_year),subject:subjects!inner(name)')
       .eq('teacher_user_id', userId),
-    db.from('curriculum_catalogs').select('id,standard_id,subject_display_name,chapter_display_name').order('standard_id').order('subject_display_name'),
+    db.from('curriculum_catalogs').select('id,standard_id,subject_id,subject_display_name,chapter_display_name').order('standard_id').order('subject_display_name'),
   ]);
   if (assignmentError || catalogError) throw new Error('Teaching classes could not be loaded. Check your account access and try again.');
   return {
@@ -68,6 +71,47 @@ async function getWorkspace(userId: string): Promise<Workspace> {
     catalogs: catalogs ?? [],
   };
 }
+
+async function getTeacherProgress(assignments: TeachingAssignment[]): Promise<ProgressSummary[]> {
+  const db = dbClient();
+  if (!db || !assignments.length) return [];
+  const batchIds = [...new Set(assignments.map((assignment) => assignment.batch_id))];
+  const { data, error } = await db.from('parent_syllabus_topic_progress')
+    .select('organization_id,batch_id,subject_id,term_number,subject_name,topic_title,progress_status')
+    .in('batch_id', batchIds);
+  if (error) throw new Error('Your assigned syllabus progress could not be loaded.');
+  const allowed = new Map(assignments.map((assignment) => [`${assignment.organization_id}:${assignment.batch_id}:${assignment.subject_id}`, assignment]));
+  const groups = new Map<string, { assignment: TeachingAssignment; term: number; completed: number; total: number; inProgress: number }>();
+  for (const row of data ?? []) {
+    const assignment = allowed.get(`${row.organization_id}:${row.batch_id}:${row.subject_id}`);
+    if (!assignment) continue;
+    const key = `${row.organization_id}:${row.batch_id}:${row.subject_id}:${row.term_number}`;
+    const group = groups.get(key) ?? { assignment, term: row.term_number, completed: 0, total: 0, inProgress: 0 };
+    group.total += 1;
+    if (row.progress_status === 'completed') group.completed += 1;
+    if (row.progress_status === 'in_progress') group.inProgress += 1;
+    groups.set(key, group);
+  }
+  return [...groups.entries()].map(([key, group]) => ({
+    key, batch_id: group.assignment.batch_id, subject_id: group.assignment.subject_id,
+    grade_label: group.assignment.grade_label, batch_name: group.assignment.batch_name,
+    subject_name: group.assignment.subject_name, term_number: group.term,
+    completed: group.completed, total: group.total, inProgress: group.inProgress,
+    percent: group.total ? Math.round(group.completed / group.total * 100) : 0,
+  }));
+}
+
+function catalogMatchesAssignment(catalog: Catalog, assignment: TeachingAssignment) {
+  const gradeNumber = assignment.grade_label?.match(/\d+/)?.[0];
+  const catalogGradeNumber = catalog.standard_id.match(/\d+/)?.[0];
+  const gradeMatches = !gradeNumber || !catalogGradeNumber || gradeNumber === catalogGradeNumber;
+  const subjectNeedle = assignment.subject_name.trim().toLocaleLowerCase();
+  const subjectHaystack = `${catalog.subject_display_name} ${catalog.subject_id}`.toLocaleLowerCase();
+  const subjectMatches = subjectNeedle.length > 0 && subjectHaystack.includes(subjectNeedle);
+  return gradeMatches && subjectMatches;
+}
+
+const assignmentKey = (assignment: TeachingAssignment) => `${assignment.organization_id}:${assignment.batch_id}:${assignment.subject_id}`;
 
 async function getCatalogTopics(catalogId: string): Promise<CatalogTopic[]> {
   const db = dbClient();
@@ -111,12 +155,12 @@ async function getDiarySessions(assignment: TeachingAssignment): Promise<DiarySe
   }));
 }
 
-function SampleTeacherSyllabus() {
+function SampleTeacherSyllabus({ initialTerm }: { initialTerm: number }) {
   const router = useRouter();
   const [tab, setTab] = useState<'plan' | 'diary' | 'review'>('plan');
-  const [term, setTerm] = useState<number>(syllabusDemoClass.termNumber);
+  const [term, setTerm] = useState<number>(initialTerm);
   const [startsOn, setStartsOn] = useState(localDateInput());
-  const [selected, setSelected] = useState(() => new Set<string>(syllabusDemoClass.selectedTopicIds));
+  const [selected, setSelected] = useState(() => new Set<string>(demoCoreTopics.map((topic) => topic.topic_id)));
   const [stories, setStories] = useState<DemoStory[]>(demoStories);
   const [diaryText, setDiaryText] = useState('');
   const [homeworkText, setHomeworkText] = useState('');
@@ -124,11 +168,14 @@ function SampleTeacherSyllabus() {
   const completed = stories.filter((story) => story.state === 'accepted' && ['new_teaching', 'continued_teaching'].includes(story.event) && selected.has(story.topicId)).length;
   const percent = selected.size ? Math.round((new Set(stories.filter((story) => story.state === 'accepted' && ['new_teaching', 'continued_teaching'].includes(story.event) && selected.has(story.topicId)).map((story) => story.topicId)).size / selected.size) * 100) : 0;
   const topicsById = new Map(demoTopics.map((topic) => [topic.topic_id, topic]));
+  const chapterIsSelected = demoCoreTopics.every((topic) => selected.has(topic.topic_id));
 
   const reviewStory = (id: string, accepted: boolean) => {
     setStories((current) => current.map((story) => story.id === id ? { ...story, state: accepted ? 'accepted' : 'rejected', event: accepted && story.event === 'partial_teaching' ? 'new_teaching' : story.event } : story));
     setNotice(accepted ? 'Confirmed complete. The topic counts once in the selected term.' : 'Suggestion set aside. It will not change progress.');
   };
+
+  const toggleDemoChapter = () => setSelected(chapterIsSelected ? new Set() : new Set(demoCoreTopics.map((topic) => topic.topic_id)));
 
   const publishSampleDiary = () => {
     const summary = diaryText.trim();
@@ -170,20 +217,20 @@ function SampleTeacherSyllabus() {
       </View>
       {tab === 'plan' ? (
         <>
-          <View style={styles.sectionHeading}><View><Text style={styles.sectionTitle}>Choose term topics</Text><Text style={styles.subhead}>The published list becomes the progress denominator.</Text></View><BookOpenCheck size={20} color={colors.primaryDark} /></View>
+          <View style={styles.sectionHeading}><View><Text style={styles.sectionTitle}>Choose term chapters</Text><Text style={styles.subhead}>Choosing a chapter includes its core textbook topics.</Text></View><BookOpenCheck size={20} color={colors.primaryDark} /></View>
           <View style={styles.termRow}>{[1, 2, 3, 4].map((item) => <Pressable key={item} onPress={() => setTerm(item)} style={[styles.termButton, term === item && styles.termButtonActive]} accessibilityRole="button" accessibilityState={{ selected: term === item }}><Text style={[styles.termLabel, term === item && styles.termLabelActive]}>Term {item}</Text></Pressable>)}</View>
           <Text style={styles.fieldLabel}>TERM START DATE · YYYY-MM-DD</Text>
           <TextInput accessibilityLabel="Term start date" value={startsOn} onChangeText={setStartsOn} placeholder="2026-06-15" keyboardType="numbers-and-punctuation" autoCapitalize="none" style={styles.dateInput} />
-          <View style={styles.planSummary}><View><Text style={styles.summaryLabel}>TERM {term} · SELECTED TOPICS</Text><Text style={styles.summaryValue}>{selected.size} topics</Text></View><View style={styles.coveragePill}><Text style={styles.coverageValue}>{percent}% covered</Text></View></View>
-          {demoTopics.map((topic, index) => {
-            const checked = selected.has(topic.topic_id);
-            return <Pressable key={topic.topic_id} onPress={() => setSelected((current) => { const next = new Set(current); checked ? next.delete(topic.topic_id) : next.add(topic.topic_id); return next; })} style={styles.topicRow} accessibilityRole="checkbox" accessibilityState={{ checked }}>
-              <View style={[styles.checkbox, checked && styles.checkboxChecked]}>{checked ? <Check size={14} color={colors.white} strokeWidth={2.6} /> : null}</View>
-              <View style={styles.topicCopy}><Text style={styles.topicName}>{topic.canonical_name}</Text><Text style={styles.topicMeta}>{topic.textbook_section}</Text></View>
-              <Text style={styles.topicNumber}>{String(index + 1).padStart(2, '0')}</Text>
-            </Pressable>;
-          })}
-          <Pressable accessibilityRole="button" disabled={selected.size === 0 || !isValidDateInput(startsOn)} onPress={() => { setStories((current) => current.map((story) => story.state === 'out_of_plan' && selected.has(story.topicId) ? { ...story, state: 'pending', reason: 'Now inside the selected term. Review the original diary before deciding if it is complete.' } : story)); setNotice(`Term ${term} draft saved with ${selected.size} topics from ${startsOn}. In a connected teacher account, Publish shares this version with parents.`); }} style={[styles.primaryButton, (selected.size === 0 || !isValidDateInput(startsOn)) && styles.buttonDisabled]}><Send size={17} color={colors.white} /><Text style={styles.primaryButtonText}>Save term {term} plan</Text></Pressable>
+          <View style={styles.planSummary}><View><Text style={styles.summaryLabel}>TERM {term} · SELECTED CHAPTERS</Text><Text style={styles.summaryValue}>{chapterIsSelected ? '1 chapter' : '0 chapters'}</Text></View><View style={styles.coveragePill}><Text style={styles.coverageValue}>{percent}% covered</Text></View></View>
+          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: chapterIsSelected }} onPress={toggleDemoChapter} style={[styles.chapterChoice, chapterIsSelected && styles.chapterChoiceSelected]}>
+            <View style={[styles.checkbox, chapterIsSelected && styles.checkboxChecked]}>{chapterIsSelected ? <Check size={14} color={colors.white} strokeWidth={2.6} /> : null}</View>
+            <View style={styles.chapterChoiceIcon}><BookOpenCheck size={19} color={colors.primaryDark} /></View>
+            <View style={styles.topicCopy}><Text style={styles.topicName}>{demoChapterId}</Text><Text style={styles.topicMeta}>{demoCoreTopics.length} core topics are included automatically</Text></View>
+            <Text style={styles.topicNumber}>{chapterIsSelected ? 'INCLUDED' : 'ADD'}</Text>
+          </Pressable>
+          <View style={styles.chapterMappingNote}><ShieldCheck size={15} color={colors.positive} /><Text style={styles.chapterMappingText}>The chapter catalog supplies the topic IDs. This preview includes all {demoCoreTopics.length} core topic IDs with the chapter selection.</Text></View>
+          <View style={styles.chapterConstraintNote}><Clock3 size={15} color={colors.caution} /><Text style={styles.chapterConstraintText}>The current term-plan database supports one chapter per plan. Multi-chapter terms need a database update.</Text></View>
+          <Pressable accessibilityRole="button" disabled={!chapterIsSelected || !isValidDateInput(startsOn)} onPress={() => { setStories((current) => current.map((story) => story.state === 'out_of_plan' && selected.has(story.topicId) ? { ...story, state: 'pending', reason: 'Now inside the selected term. Review the original diary before deciding if it is complete.' } : story)); setNotice(`Term ${term} draft saved with 1 chapter and ${selected.size} topics from ${startsOn}. In a connected teacher account, Publish shares this version with parents.`); }} style={[styles.primaryButton, (!chapterIsSelected || !isValidDateInput(startsOn)) && styles.buttonDisabled]}><Send size={17} color={colors.white} /><Text style={styles.primaryButtonText}>Save term {term} plan</Text></Pressable>
           <Text style={styles.smallPrint}>A live plan stays a draft until you publish it. Existing published versions remain in history.</Text>
         </>
       ) : tab === 'diary' ? (
@@ -220,20 +267,26 @@ function SampleTeacherSyllabus() {
 
 export function TeacherSyllabusScreen() {
   const { state } = useSession();
-  if (state.status === 'demo') return <SampleTeacherSyllabus />;
+  const params = useLocalSearchParams<{ term?: string }>();
+  const initialTerm = Math.min(5, Math.max(1, Number(params.term) || syllabusDemoClass.termNumber));
+  if (state.status === 'demo') return <SampleTeacherSyllabus initialTerm={initialTerm} />;
   if (state.status !== 'signed-in') return <NotConnected />;
-  return <RemoteTeacherSyllabus userId={state.session.user.id} />;
+  return <RemoteTeacherSyllabus userId={state.session.user.id} initialTerm={initialTerm} />;
 }
 
-function RemoteTeacherSyllabus({ userId }: { userId: string }) {
+function RemoteTeacherSyllabus({ userId, initialTerm }: { userId: string; initialTerm: number }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [assignmentIndex, setAssignmentIndex] = useState(0);
   const [catalogIndex, setCatalogIndex] = useState(0);
-  const [term, setTerm] = useState(1);
+  const [selectedProgressKeys, setSelectedProgressKeys] = useState<string[]>([]);
+  const [progressSelectionReady, setProgressSelectionReady] = useState(false);
+  const [progressSelectorOpen, setProgressSelectorOpen] = useState(false);
+  const [chapterTopicsOpen, setChapterTopicsOpen] = useState(false);
+  const [term, setTerm] = useState(initialTerm);
   const [startsOn, setStartsOn] = useState(localDateInput());
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [notice, setNotice] = useState('Select the textbook topics included in this term.');
+  const [notice, setNotice] = useState('Choose the chapter for this term. Its topics will be included automatically.');
   const [tab, setTab] = useState<'plan' | 'diary' | 'review'>('plan');
   const [busy, setBusy] = useState(false);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
@@ -242,21 +295,41 @@ function RemoteTeacherSyllabus({ userId }: { userId: string }) {
   const workspaceQuery = useQuery({ queryKey: ['teacher-syllabus-workspace', userId], queryFn: () => getWorkspace(userId) });
   const workspace = workspaceQuery.data;
   const assignment = workspace?.assignments[assignmentIndex];
-  const catalog = workspace?.catalogs[catalogIndex];
+  const eligibleCatalogs = assignment ? (workspace?.catalogs ?? []).filter((item) => catalogMatchesAssignment(item, assignment)) : [];
+  const catalog = eligibleCatalogs[catalogIndex];
   const topicsQuery = useQuery({ queryKey: ['syllabus-catalog-topics', catalog?.id], enabled: !!catalog?.id, queryFn: () => getCatalogTopics(catalog!.id) });
   const evidenceQuery = useQuery({ queryKey: ['diary-topic-review', assignment?.batch_id, assignment?.subject_id], enabled: !!assignment, queryFn: () => getEvidence(assignment!) });
   const diarySessionsQuery = useQuery({ queryKey: ['teacher-diary-sessions', assignment?.batch_id, assignment?.subject_id], enabled: !!assignment && tab === 'diary', queryFn: () => getDiarySessions(assignment!) });
+  const assignedProgressKeys = useMemo(() => (workspace?.assignments ?? []).map(assignmentKey), [workspace?.assignments]);
+  const selectedProgressAssignments = useMemo(() => (workspace?.assignments ?? []).filter((item) => selectedProgressKeys.includes(assignmentKey(item))), [selectedProgressKeys, workspace?.assignments]);
+  const progressQuery = useQuery({
+    queryKey: ['teacher-syllabus-progress', userId, [...selectedProgressKeys].sort()],
+    enabled: progressSelectionReady && selectedProgressAssignments.length > 0,
+    queryFn: () => getTeacherProgress(selectedProgressAssignments),
+  });
   const db = dbClient();
   const topics = topicsQuery.data ?? [];
   const diarySessions = diarySessionsQuery.data ?? [];
   const selectedSession = diarySessions.find((session) => session.id === selectedSessionId) ?? diarySessions[0] ?? null;
+  useEffect(() => {
+    if (!workspace || progressSelectionReady) return;
+    setSelectedProgressKeys(assignedProgressKeys);
+    setProgressSelectionReady(true);
+  }, [assignedProgressKeys, progressSelectionReady, workspace]);
   useEffect(() => {
     if (!selectedSession || selectedSession.id === selectedSessionId) return;
     setSelectedSessionId(selectedSession.id);
     setDiaryText(selectedSession.taught_summary);
     setHomeworkText(selectedSession.homework ?? '');
   }, [selectedSession, selectedSessionId]);
-  const toggleTopic = (topicId: string) => setSelected((current) => { const next = new Set(current); next.has(topicId) ? next.delete(topicId) : next.add(topicId); return next; });
+  useEffect(() => {
+    if (!catalog || !topicsQuery.data) return;
+    setSelected(new Set(topicsQuery.data.map((topic) => topic.id)));
+  }, [catalog?.id, topicsQuery.data]);
+  const toggleProgressAssignment = (item: TeachingAssignment) => {
+    const key = assignmentKey(item);
+    setSelectedProgressKeys((current) => current.includes(key) ? current.filter((value) => value !== key) : [...current, key]);
+  };
 
   const publishPlan = async () => {
     if (!db || !assignment || !catalog || selected.size === 0) return;
@@ -332,17 +405,34 @@ function RemoteTeacherSyllabus({ userId }: { userId: string }) {
       <View style={styles.topbar}><Pressable onPress={() => router.back()} style={styles.backButton}><ArrowLeft size={19} color={colors.ink} /></Pressable><View style={styles.topbarText}><Text style={styles.kicker}>TEACHER WORKSPACE</Text><Text style={styles.title}>Syllabus tracker</Text></View><ShieldCheck size={20} color={colors.positive} /></View>
       <View style={styles.infoCard}><ShieldCheck size={18} color={colors.primaryDark} /><Text style={styles.infoText}>Only confirmed new or continued teaching changes parent progress. Partial teaching, revision, practice, homework and tests stay outside the completed count.</Text></View>
       <Text style={styles.fieldLabel}>CLASS AND SUBJECT</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalChoices}>{workspace.assignments.map((item, index) => <Pressable key={`${item.batch_id}:${item.subject_id}`} onPress={() => { setAssignmentIndex(index); void evidenceQuery.refetch(); }} style={[styles.choice, assignmentIndex === index && styles.choiceSelected]}><Text style={[styles.choiceText, assignmentIndex === index && styles.choiceTextSelected]}>{item.grade_label ?? item.batch_name} · {item.subject_name}</Text></Pressable>)}</ScrollView>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalChoices}>{workspace.assignments.map((item, index) => <Pressable key={assignmentKey(item)} onPress={() => { setAssignmentIndex(index); setCatalogIndex(0); void evidenceQuery.refetch(); }} style={[styles.choice, assignmentIndex === index && styles.choiceSelected]}><Text style={[styles.choiceText, assignmentIndex === index && styles.choiceTextSelected]}>{item.grade_label ?? item.batch_name} · {item.subject_name}</Text></Pressable>)}</ScrollView>
       <View style={styles.classCard}><Text style={styles.classEyebrow}>SELECTED CLASS</Text><Text style={styles.classTitle}>{assignment?.grade_label ?? 'Class'} · {assignment?.batch_name}</Text><Text style={styles.classSubtitle}>{assignment?.subject_name} · {assignment?.academic_year ?? 'Current year'}</Text></View>
+      <View style={styles.progressOverview}>
+        <View style={styles.progressOverviewHeader}><View style={styles.progressOverviewCopy}><Text style={styles.progressOverviewTitle}>My syllabus progress</Text><Text style={styles.progressOverviewSubtitle}>Choose one or more assigned class and subject pairs.</Text></View><Pressable accessibilityRole="button" accessibilityState={{ expanded: progressSelectorOpen }} onPress={() => setProgressSelectorOpen((value) => !value)} style={styles.progressSelectButton}><Text style={styles.progressSelectText}>{selectedProgressAssignments.length} selected</Text></Pressable></View>
+        {progressSelectorOpen ? <View style={styles.progressSubjectPicker}>{workspace.assignments.map((item) => {
+          const checked = selectedProgressKeys.includes(assignmentKey(item));
+          return <Pressable key={assignmentKey(item)} accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={() => toggleProgressAssignment(item)} style={styles.progressSubjectOption}><View style={[styles.checkbox, checked && styles.checkboxChecked]}>{checked ? <Check size={13} color={colors.white} /> : null}</View><View style={styles.topicCopy}><Text style={styles.progressSubjectName}>{item.subject_name}</Text><Text style={styles.topicMeta}>{item.grade_label ?? item.batch_name} · {item.batch_name}</Text></View></Pressable>;
+        })}</View> : null}
+        {progressSelectionReady && selectedProgressAssignments.length === 0 ? <View style={styles.progressEmpty}><Text style={styles.emptyCopy}>Select at least one assigned class and subject to see its progress.</Text></View> : null}
+        {progressQuery.isLoading ? <ActivityIndicator color={colors.primary} style={styles.loader} /> : progressQuery.isError ? <View style={styles.progressError}><Text style={styles.emptyCopy}>{progressQuery.error.message}</Text><Pressable onPress={() => void progressQuery.refetch()} style={styles.progressRetry}><Text style={styles.secondaryButtonText}>Try again</Text></Pressable></View> : progressQuery.data?.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.progressCards}>{progressQuery.data.map((item) => <View key={item.key} style={styles.progressSummaryCard}><View style={styles.progressSummaryTop}><View style={styles.progressSummaryIcon}><BookOpenCheck size={17} color={colors.primaryDark} /></View><Text style={styles.progressSummaryTerm}>TERM {item.term_number}</Text></View><Text style={styles.progressSummarySubject}>{item.subject_name}</Text><Text style={styles.progressSummaryClass}>{item.grade_label ?? item.batch_name} · {item.batch_name}</Text><View style={styles.progressSummaryNumbers}><Text style={styles.progressSummaryPercent}>{item.percent}%</Text><Text style={styles.progressSummaryCount}>{item.completed} of {item.total} complete</Text></View><View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${item.percent}%` }]} /></View>{item.inProgress ? <Text style={styles.progressSummaryPending}>{item.inProgress} in progress</Text> : null}</View>)}</ScrollView> : progressSelectionReady && selectedProgressAssignments.length ? <View style={styles.progressEmpty}><Text style={styles.emptyCopy}>No published term plans yet for the selected subjects.</Text></View> : null}
+      </View>
       <View style={styles.tabs}><TabButton title="Term plan" active={tab === 'plan'} onPress={() => setTab('plan')} /><TabButton title="Class diary" active={tab === 'diary'} onPress={() => setTab('diary')} /><TabButton title="Diary review" badge={evidenceQuery.data?.length} active={tab === 'review'} onPress={() => setTab('review')} /></View>
       {tab === 'plan' ? <>
-        <Text style={styles.fieldLabel}>TEXTBOOK DATASET</Text>
-        {workspace.catalogs.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalChoices}>{workspace.catalogs.map((item, index) => <Pressable key={item.id} onPress={() => { setCatalogIndex(index); setSelected(new Set()); }} style={[styles.choice, catalogIndex === index && styles.choiceSelected]}><Text style={[styles.choiceText, catalogIndex === index && styles.choiceTextSelected]}>{item.standard_id} · {item.chapter_display_name}</Text></Pressable>)}</ScrollView> : <View style={styles.emptyCard}><Text style={styles.emptyTitle}>No textbook dataset is ready</Text><Text style={styles.emptyCopy}>A centre admin needs to load the verified topic catalog before a term plan can be published.</Text></View>}
+        <Text style={styles.fieldLabel}>CHAPTERS FOR {assignment?.subject_name.toLocaleUpperCase()}</Text>
+        {eligibleCatalogs.length ? <View style={styles.chapterOptions}>{eligibleCatalogs.map((item, index) => {
+          const active = item.id === catalog?.id;
+          return <Pressable key={item.id} accessibilityRole="radio" accessibilityState={{ selected: active }} onPress={() => { setCatalogIndex(index); setSelected(new Set()); setChapterTopicsOpen(false); }} style={[styles.chapterOption, active && styles.chapterOptionSelected]}><View style={[styles.checkbox, active && styles.checkboxChecked]}>{active ? <Check size={13} color={colors.white} /> : null}</View><View style={styles.topicCopy}><Text style={styles.chapterOptionTitle}>{item.chapter_display_name}</Text><Text style={styles.topicMeta}>{item.standard_id} · {item.subject_display_name}</Text></View><Text style={styles.chapterOptionAction}>{active ? 'SELECTED' : 'CHOOSE'}</Text></Pressable>;
+        })}</View> : <View style={styles.emptyCard}><Text style={styles.emptyTitle}>No matching textbook chapters</Text><Text style={styles.emptyCopy}>There is no chapter catalog matching this assigned grade and subject yet.</Text></View>}
+        <View style={styles.chapterConstraintNote}><Clock3 size={15} color={colors.caution} /><Text style={styles.chapterConstraintText}>A plan currently stores one chapter catalog. The selected chapter’s full topic list is sent to the database; selecting multiple chapters in one term needs a schema update.</Text></View>
         <View style={styles.termRow}>{[1, 2, 3, 4].map((item) => <Pressable key={item} onPress={() => setTerm(item)} style={[styles.termButton, term === item && styles.termButtonActive]}><Text style={[styles.termLabel, term === item && styles.termLabelActive]}>Term {item}</Text></Pressable>)}</View>
-        <View style={styles.planSummary}><View><Text style={styles.summaryLabel}>SELECTED TOPICS</Text><Text style={styles.summaryValue}>{selected.size} topics</Text></View><Text style={styles.smallPrintInline}>Only this list sets the term total.</Text></View>
-        {topicsQuery.isLoading ? <ActivityIndicator color={colors.primary} style={styles.loader} /> : topics.map((topic, index) => <Pressable key={topic.id} onPress={() => toggleTopic(topic.id)} style={styles.topicRow} accessibilityRole="checkbox" accessibilityState={{ checked: selected.has(topic.id) }}><View style={[styles.checkbox, selected.has(topic.id) && styles.checkboxChecked]}>{selected.has(topic.id) ? <Check size={14} color={colors.white} /> : null}</View><View style={styles.topicCopy}><Text style={styles.topicName}>{topic.canonical_name}</Text><Text style={styles.topicMeta}>{topic.textbook_section}{topic.scope === 'supplementary' ? ' · supplementary' : ''}</Text></View><Text style={styles.topicNumber}>{String(index + 1).padStart(2, '0')}</Text></Pressable>)}
+        <View style={styles.planSummary}><View><Text style={styles.summaryLabel}>CHAPTER TOPICS INCLUDED</Text><Text style={styles.summaryValue}>{topicsQuery.isLoading ? 'Loading…' : `${topics.length} topics`}</Text></View><Text style={styles.smallPrintInline}>All topics are added together.</Text></View>
+        {topicsQuery.isLoading ? <ActivityIndicator color={colors.primary} style={styles.loader} /> : topics.length ? <>
+          <View style={styles.chapterIncludedCard}><View style={styles.chapterChoiceIcon}><BookOpenCheck size={19} color={colors.primaryDark} /></View><View style={styles.topicCopy}><Text style={styles.chapterOptionTitle}>{catalog?.chapter_display_name}</Text><Text style={styles.topicMeta}>{topics.length} textbook topics · chapter selection includes every row</Text></View><View style={styles.chapterIncludedTag}><Text style={styles.chapterIncludedTagText}>IN PLAN</Text></View></View>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: chapterTopicsOpen }} onPress={() => setChapterTopicsOpen((value) => !value)} style={styles.chapterTopicToggle}><Text style={styles.chapterTopicToggleText}>{chapterTopicsOpen ? 'Hide included topics' : 'Review included topics'}</Text><Text style={styles.chapterTopicToggleCount}>{topics.length}</Text></Pressable>
+          {chapterTopicsOpen ? <View style={styles.chapterTopicList}>{topics.map((topic, index) => <View key={topic.id} style={styles.chapterTopicRow}><Text style={styles.chapterTopicNumber}>{String(index + 1).padStart(2, '0')}</Text><View style={styles.topicCopy}><Text style={styles.chapterTopicName}>{topic.canonical_name}</Text><Text style={styles.topicMeta}>{topic.textbook_section}{topic.scope === 'supplementary' ? ' · supplementary' : ''}</Text></View></View>)}</View> : null}
+        </> : <View style={styles.emptyCard}><Text style={styles.emptyTitle}>No topics are linked to this chapter</Text><Text style={styles.emptyCopy}>This chapter cannot be added until its textbook topic mapping is loaded.</Text></View>}
         <Text style={styles.fieldLabel}>TERM START DATE · YYYY-MM-DD</Text><TextInput accessibilityLabel="Term start date" value={startsOn} onChangeText={setStartsOn} placeholder="2026-06-15" keyboardType="numbers-and-punctuation" autoCapitalize="none" style={styles.dateInput} />
-        <Pressable accessibilityRole="button" disabled={busy || selected.size === 0 || !catalog || !topics.length || !isValidDateInput(startsOn)} onPress={() => void publishPlan()} style={[styles.primaryButton, (busy || selected.size === 0 || !catalog || !topics.length || !isValidDateInput(startsOn)) && styles.buttonDisabled]}>{busy ? <ActivityIndicator color={colors.white} /> : <Send size={16} color={colors.white} />}<Text style={styles.primaryButtonText}>Publish term {term} plan</Text></Pressable>
+        <Pressable accessibilityRole="button" disabled={busy || selected.size !== topics.length || !catalog || !topics.length || !isValidDateInput(startsOn)} onPress={() => void publishPlan()} style={[styles.primaryButton, (busy || selected.size !== topics.length || !catalog || !topics.length || !isValidDateInput(startsOn)) && styles.buttonDisabled]}>{busy ? <ActivityIndicator color={colors.white} /> : <Send size={16} color={colors.white} />}<Text style={styles.primaryButtonText}>Publish term {term} chapter plan</Text></Pressable>
       </> : tab === 'diary' ? <>
         <View style={styles.sectionHeading}><View><Text style={styles.sectionTitle}>Publish class diary</Text><Text style={styles.subhead}>Choose a recent class, then write the lesson and optional homework.</Text></View><BookOpenCheck size={20} color={colors.primaryDark} /></View>
         <Text style={styles.fieldLabel}>CLASS DATE</Text>
@@ -387,4 +477,7 @@ const styles = StyleSheet.create({
   evidenceCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radii.md, padding: 15, marginBottom: 11 }, evidenceTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, statusPill: { borderRadius: 99, paddingHorizontal: 9, paddingVertical: 5 }, statusPending: { backgroundColor: colors.cautionTint }, statusOutside: { backgroundColor: colors.primaryTint }, statusAccepted: { backgroundColor: colors.positiveTint }, statusRejected: { backgroundColor: colors.absentTint }, statusText: { color: colors.ink, fontSize: 9, fontWeight: '800', letterSpacing: 0.5 }, eventType: { color: colors.muted, fontSize: 10, textTransform: 'capitalize' }, quote: { color: colors.ink, fontSize: 13, lineHeight: 20, marginTop: 12, fontStyle: 'italic' }, evidenceMatch: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 11 }, evidenceTopic: { color: colors.primaryDark, fontWeight: '800', fontSize: 12 }, reason: { color: colors.muted, fontSize: 11, lineHeight: 17, marginTop: 6 }, reviewActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 9, marginTop: 14 }, secondaryButton: { minHeight: 38, borderRadius: 12, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface }, secondaryButtonText: { fontSize: 11, color: colors.primaryDark, fontWeight: '800' }, acceptButton: { minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 12, backgroundColor: colors.positive, paddingHorizontal: 14 }, acceptText: { color: colors.white, fontWeight: '800', fontSize: 11 }, reviewedLabel: { marginTop: 12, color: colors.muted, fontSize: 10, fontWeight: '700' }, reminder: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 12, borderRadius: 13, backgroundColor: colors.cautionTint, marginTop: 5 }, reminderText: { flex: 1, color: colors.caution, fontSize: 11, lineHeight: 17 }, notice: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: '#EAE8DF', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, marginTop: 18 }, noticeText: { flex: 1, fontSize: 10, lineHeight: 15, color: colors.muted },
   fieldLabel: { color: colors.muted, fontSize: 9, fontWeight: '800', letterSpacing: 0.9, marginBottom: 8, marginTop: 4 }, dateInput: { minHeight: 44, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.surface, color: colors.ink, fontSize: 13, paddingHorizontal: 13, marginBottom: 8 }, horizontalChoices: { gap: 8, paddingBottom: 10 }, choice: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, borderRadius: 99, paddingHorizontal: 12, paddingVertical: 9 }, choiceSelected: { borderColor: colors.primary, backgroundColor: colors.primaryTint }, choiceText: { fontSize: 10, color: colors.muted, fontWeight: '700' }, choiceTextSelected: { color: colors.primaryDark }, emptyCard: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, borderRadius: radii.md, padding: 17 }, emptyTitle: { color: colors.ink, fontSize: 15, fontWeight: '800' }, emptyCopy: { color: colors.muted, fontSize: 12, lineHeight: 18, marginTop: 5 }, secondaryButtonWide: { minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: colors.line, borderRadius: 13, backgroundColor: colors.surface, marginTop: 12 }, loader: { padding: 18 }, center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 25, gap: 12, backgroundColor: colors.canvas },
   diaryContext: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 15, padding: 14, marginBottom: 16 }, diaryInput: { minHeight: 120, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.surface, color: colors.ink, fontSize: 13, lineHeight: 20, paddingHorizontal: 13, paddingVertical: 12, marginBottom: 13 }, diaryInputSmall: { minHeight: 72, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.surface, color: colors.ink, fontSize: 12, lineHeight: 18, paddingHorizontal: 13, paddingVertical: 10, marginBottom: 8 },
+  chapterChoice: { minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: colors.line, borderRadius: 15, backgroundColor: colors.surface, padding: 12, marginBottom: 9 }, chapterChoiceSelected: { borderColor: colors.primary, backgroundColor: '#F5F7FF' }, chapterChoiceIcon: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.primaryTint }, chapterMappingNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderRadius: 13, backgroundColor: colors.positiveTint, padding: 12, marginTop: 3, marginBottom: 9 }, chapterMappingText: { flex: 1, color: colors.positive, fontSize: 11, lineHeight: 16 }, chapterConstraintNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderRadius: 13, backgroundColor: colors.cautionTint, padding: 12, marginTop: 3, marginBottom: 12 }, chapterConstraintText: { flex: 1, color: colors.caution, fontSize: 11, lineHeight: 16 },
+  progressOverview: { borderWidth: 1, borderColor: colors.line, borderRadius: 17, backgroundColor: colors.surface, padding: 13, marginBottom: 17 }, progressOverviewHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }, progressOverviewCopy: { flex: 1 }, progressOverviewTitle: { color: colors.ink, fontSize: 15, fontWeight: '800' }, progressOverviewSubtitle: { color: colors.muted, fontSize: 11, lineHeight: 16, marginTop: 3 }, progressSelectButton: { minHeight: 35, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 11, backgroundColor: '#F8F9FC', paddingHorizontal: 10 }, progressSelectText: { color: colors.primaryDark, fontSize: 10, fontWeight: '800' }, progressSubjectPicker: { borderTopWidth: 1, borderTopColor: colors.line, marginTop: 12, paddingTop: 4 }, progressSubjectOption: { minHeight: 49, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: '#EEF0F4' }, progressSubjectName: { color: colors.ink, fontSize: 12, fontWeight: '800' }, progressError: { borderRadius: 12, backgroundColor: colors.absentTint, padding: 11, marginTop: 10 }, progressRetry: { alignSelf: 'flex-start', minHeight: 34, justifyContent: 'center', marginTop: 4 }, progressEmpty: { borderRadius: 12, backgroundColor: '#F7F8FB', padding: 11, marginTop: 10 }, progressCards: { gap: 9, paddingTop: 11, paddingRight: 2 }, progressSummaryCard: { width: 220, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: '#FCFCFE', padding: 12 }, progressSummaryTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, progressSummaryIcon: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: colors.primaryTint }, progressSummaryTerm: { color: colors.muted, fontSize: 9, letterSpacing: .6, fontWeight: '800' }, progressSummarySubject: { color: colors.ink, fontSize: 13, fontWeight: '800', marginTop: 9 }, progressSummaryClass: { color: colors.muted, fontSize: 10, marginTop: 3 }, progressSummaryNumbers: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 4, marginTop: 11 }, progressSummaryPercent: { color: colors.primaryDark, fontSize: 19, fontWeight: '800' }, progressSummaryCount: { color: colors.muted, fontSize: 9, fontWeight: '700' }, progressTrack: { height: 7, borderRadius: 99, backgroundColor: '#E7EAF1', overflow: 'hidden', marginTop: 6 }, progressFill: { height: 7, borderRadius: 99, backgroundColor: colors.primary }, progressSummaryPending: { color: colors.caution, fontSize: 10, fontWeight: '700', marginTop: 7 },
+  chapterOptions: { gap: 1, marginBottom: 2 }, chapterOption: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.surface, paddingHorizontal: 11, paddingVertical: 9, marginBottom: 8 }, chapterOptionSelected: { borderColor: colors.primary, backgroundColor: '#F5F7FF' }, chapterOptionTitle: { color: colors.ink, fontSize: 12, lineHeight: 17, fontWeight: '800' }, chapterOptionAction: { color: colors.primaryDark, fontSize: 9, letterSpacing: .4, fontWeight: '800' }, chapterIncludedCard: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: '#C9E2D4', borderRadius: 14, backgroundColor: '#F5FAF7', padding: 11, marginBottom: 8 }, chapterIncludedTag: { borderRadius: 99, backgroundColor: colors.positiveTint, paddingHorizontal: 8, paddingVertical: 6 }, chapterIncludedTagText: { color: colors.positive, fontSize: 8, letterSpacing: .4, fontWeight: '800' }, chapterTopicToggle: { minHeight: 41, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: colors.line, borderRadius: 11, backgroundColor: colors.surface, paddingHorizontal: 11 }, chapterTopicToggleText: { color: colors.primaryDark, fontSize: 11, fontWeight: '800' }, chapterTopicToggleCount: { color: colors.muted, fontSize: 10, fontWeight: '700' }, chapterTopicList: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.surface, paddingHorizontal: 11, marginTop: 7 }, chapterTopicRow: { minHeight: 43, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: '#EEF0F4' }, chapterTopicNumber: { width: 23, color: colors.muted, fontSize: 10, fontWeight: '800' }, chapterTopicName: { color: colors.ink, fontSize: 11, fontWeight: '700' },
 });

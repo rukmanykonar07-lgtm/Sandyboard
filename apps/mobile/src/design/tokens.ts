@@ -1,5 +1,5 @@
 export const colors = {
-  canvas: '#F5F3EB',
+  canvas: '#F0F3FB',
   surface: '#FFFEFA',
   ink: '#24312B',
   muted: '#647269',

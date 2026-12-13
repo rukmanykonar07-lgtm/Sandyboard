@@ -131,10 +131,10 @@ test('teacher sample can edit a term plan and review a partial diary topic safel
 
   await expect(page.getByText('Syllabus tracker')).toBeVisible();
   await expect(page.getByText('Grade 10 · Batch B').last()).toBeVisible();
-  await expect(page.getByText('10 topics', { exact: true })).toBeVisible();
+  await expect(page.getByText(/15 core topics are included automatically/)).toBeVisible();
   await page.getByRole('button', { name: 'Term 2' }).click();
   await page.getByRole('button', { name: 'Save term 2 plan' }).click();
-  await expect(page.getByText(/Term 2 draft saved with 10 topics from \d{4}-\d{2}-\d{2}/)).toBeVisible();
+  await expect(page.getByText(/Term 2 draft saved with 1 chapter and 15 topics from \d{4}-\d{2}-\d{2}/)).toBeVisible();
 
   await page.getByRole('tab', { name: /Diary review/ }).click();
   const partialSuggestion = page.getByText(/We started Kepler's first law and will continue next class/);
@@ -142,7 +142,7 @@ test('teacher sample can edit a term plan and review a partial diary topic safel
   await page.getByTestId('diary-review-diary-003-partial-topic').getByRole('button', { name: 'Confirm complete' }).click();
   await expect(page.getByText('Reviewed · confirmed').first()).toBeVisible();
   await page.getByRole('tab', { name: 'Term plan' }).click();
-  await expect(page.getByText('20% covered')).toBeVisible();
+  await expect(page.getByText('13% covered')).toBeVisible();
 });
 
 test('teacher can publish a typed sample diary and see its topic match in the review queue', async ({ page }) => {

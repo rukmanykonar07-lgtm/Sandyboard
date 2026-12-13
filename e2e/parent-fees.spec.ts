@@ -72,6 +72,6 @@ test('parent can review the fee ledger and request more time', async ({ page }) 
 
   await page.getByRole('button', { name: 'Change child. Currently showing Aayan Sharma' }).click();
   await page.getByRole('button', { name: /Mira Sharma/ }).click();
-  await expect(page.getByRole('button', { name: /Currently showing Mira Sharma/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Currently showing Mira Sharma/ }).last()).toBeVisible();
   await expect(page.getByText(/₹3,200/).first()).toBeVisible();
 });
