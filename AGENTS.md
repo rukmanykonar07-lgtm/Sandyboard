@@ -194,3 +194,7 @@
 
 - Admin dark mode now uses graphite card fills without decorative glows, with color limited to compact statuses and primary controls. Desktop navigation keeps its labels visible.
 - Mobile TypeScript and whitespace checks pass. Python is unavailable for the Pro Max CLI, and localhost could not be opened in the sandbox browser for a fresh visual pass.
+
+## Follow-up — 2026-12-18 Admin dark palette audit
+
+- Admin uses graphite surfaces with teal brand actions, warm text, and semantic green/amber/rose states. Translucent RGB colors are theme-aware; the Syllabus heatmap legend matches the dark gradient. All Admin sections and main sub-tabs plus four 500px layouts were reviewed; see `docs/CHANGE-MAP.md` for the palette, screenshots and validation.

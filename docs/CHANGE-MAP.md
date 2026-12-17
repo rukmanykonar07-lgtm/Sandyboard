@@ -216,7 +216,48 @@ Latest recorded validation: mobile TypeScript and Deno worker type-check passed;
 - Reworked the desktop dark treatment to use one graphite surface system instead of large blue/green/amber/red card fills. Status colors now sit in compact icons, dots, and progress marks. Kept the operational summary unboxed, reduced dark-mode card rounding and small heading weight, and pinned the labeled navigation open on desktop so destinations stay visible.
 - Validation: `npm run typecheck:mobile` and `git diff --check` passed. Reviewed the live desktop Overview after the refinement. Admin records and workflows remain the development preview.
 
+## Follow-up — 2026-12-17 dark-mode blue reduction
+
+- Warmed dark-mode text grays, neutralized blue action fills and blue-coded labels, and changed the desktop sidebar from navy to graphite. Green, amber, and rose remain reserved for compact status signals.
+- Validation: `npm run typecheck:mobile` and `git diff --check` passed. Reviewed the live desktop Overview at `http://localhost:19006/admin`; the demo remains running. UI UX Pro Max contrast and semantic color guidance informed the pass.
+
 ## Follow-up — 2026-12-17 Admin dark-mode restraint
 
 - Applied UI UX Pro Max dark-mode contrast and semantic-color guidance across Admin primitives. Large status-tinted fills now use neutral graphite surfaces; only compact status marks and explicit primary controls retain color. Disabled shadows/elevation in dark mode and kept desktop navigation expanded with labels.
 - Validation: mobile TypeScript and `git diff --check` passed. The Pro Max CLI search could not run because Python is unavailable; a fresh desktop browser render could not be opened because the sandbox browser timed out on localhost. Earlier desktop render remains available in the preceding follow-up.
+
+## Follow-up — 2026-12-17 dark-mode depth pass
+
+- Responded to the flatter appearance by shifting the graphite palette slightly warm, restoring restrained semantic tints to attendance, diary, and overdue-fee surfaces, and bringing progress fills back to their readable status colors. Selection now uses a low-key brass accent; blue remains neutralized.
+- Validation: `npm run typecheck:mobile` and `git diff --check` passed. Reviewed the live Overview at desktop and 390px mobile widths. UI UX Pro Max rules for dark-mode tonal pairing, semantic color, and hierarchy guided the changes; the search script could not run because Python is unavailable.
+
+## Follow-up — 2026-12-17 Admin Overview visual direction
+
+- Replaced the Overview’s four separate dark KPI cards with one structured metric band and divider hierarchy. Removed the boxed treatment from Action centre and Today’s classes, using restrained section rules and one brass focus accent instead. This follows the UI UX Pro Max Swiss/minimal dashboard guidance: grid, clear type hierarchy, and one restrained accent.
+- Validation: mobile TypeScript and `git diff --check` passed. Reviewed the Overview at desktop and 390px mobile widths; the metric layout wraps into two clear columns on mobile.
+
+## Follow-up — 2026-12-17 Admin dark palette refresh
+
+- Replaced the former graphite/brass theme with a coordinated plum-charcoal palette, warm ivory text, muted mauve-gray for legacy blue accents, copper for primary actions, and separate sage, honey, and rose status tones. Applied the palette through shared Admin color mapping and explicit desktop/mobile navigation styles.
+- Validation: `npm run typecheck:mobile` and `git diff --check` passed. Reviewed the live desktop and 390px mobile Overview in dark mode.
+
+## Follow-up — 2026-12-17 neutral dark palette revision
+
+- Replaced the plum/mauve experiment with a neutral charcoal palette, warm white text, one aged-brass interaction accent, and restrained semantic colors for status. Applied the neutral mapping to old blue labels, sidebar, mobile navigation, and primary controls.
+- Validation: `npm run typecheck:mobile` and `git diff --check` passed. Rechecked the live desktop Overview after the palette change.
+
+## Follow-up — 2026-12-17 dark-mode elevation hierarchy
+
+- Applied the supplied video’s dark-mode rules to the shared Admin theme: no pure black, brighter surfaces as elevation increases, dialogs above cards, softened foreground text, desaturated brand colors, and semantic status colors. Pure-white light-mode panels map to card surfaces; off-white panels and sized modal surfaces map to the brighter sheet token.
+- Validation: mobile TypeScript passed. Computed contrast for secondary text is 9.48:1 on a card and 6.15:1 on an elevated sheet. A fresh browser render could not be captured because localhost access is blocked in this execution session.
+
+## Follow-up — 2026-12-17 dark-mode action contrast
+
+- Kept primary admin actions visually distinct in dark mode by translating the legacy navy fill to the muted brass action token only when the style has the known compact 46px action geometry. This avoids recoloring large hero or panel surfaces that share the legacy navy. The theme mapper now also handles translucent RGB fills; this removes residual navy from the Syllabus coverage heatmap while preserving its coverage gradient.
+- Applied the UI UX Pro Max guidance for restrained semantic color, clear elevation, and readable action contrast. `npm run typecheck:mobile` and `git diff --check` passed. Reviewed dark-mode screens at desktop size for Overview, Faculty attendance, Students, Diary, Timetable, Fees, Syllabus and the Fees record-payment dialog; reviewed Fees at 500px mobile width. The live Syllabus heatmap now resolves to a neutral graphite RGB fill.
+
+## Follow-up — 2026-12-18 Admin dark palette audit
+
+- Used the UI UX Pro Max LMS palette guidance (education teal, course/fee amber, progress green) and dark-mode rules to standardize Admin: graphite background `#171A18`, surfaces `#202320` / `#2A2E2A` / `#343730` / `#3C423D`, border `#45483F`, warm text `#F0EEE6` / `#CBC8BE` / `#A8A69B`, teal brand `#79C8BC` with `#35675E` action fill, and semantic green/amber/rose. Theme tokens now remain intact through the shared mapper; desaturated legacy blue text and broad panel fills map to neutral tones, and translucent chart fills preserve their alpha and gradient.
+- Updated the Syllabus heatmap legend so its gradient direction is correct in dark mode and the lowest cell is described by highlight rather than the former blue color.
+- Reviewed Playwright captures of all nine Admin sections, Faculty Attendance/Class diary/Salary, Student Directory/Reports/Remarks/Timetable, plus faculty and student detail dialogs and the fee/salary recording dialogs. Reviewed the 500px mobile Overview, Students, Fees, and Syllabus layouts. UI UX Pro Max's Python search CLI could not run because this environment has no Python runtime; the skill's checked-in LMS palette data and dark-mode accessibility rules were used directly.
