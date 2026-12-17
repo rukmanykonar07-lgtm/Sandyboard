@@ -143,3 +143,80 @@ Latest recorded validation: mobile TypeScript and Deno worker type-check passed;
 
 - Faculty now uses Faculty overview, Attendance, and Class diary sections; pending leave requests are shown inside Faculty overview, with an add-faculty action in the directory header. Teacher selection opens a portrait-led detail dialog. Student labels use “Student”, and the directory is one searchable flat roster with grade/batch beside each name, four initial rows and Show more, plus a selected student profile in a right-side panel on wide screens. Student and teacher directories use photo portraits with initials when images cannot load. Removed visible demo/preview labels while keeping the requested illustrative data and actions local and non-persistent.
 - Mobile TypeScript passed. `git diff --check` reports no whitespace errors; it prints only existing line-ending notices. Browser visual review was not performed because saved localhost permission blocks it. No database or messaging service was used.
+
+## Follow-up — 2026-12-14 Admin workflow completion pass
+
+- Completed the admin demo workflows requested in this session: searchable multi-recipient Notice/Alert drafting for faculty or students; local faculty salary ledger; teacher profile attendance/leave/working-day totals, remarks, alerts and final request decisions; family-style published diary; scoped weekly timetable at-a-glance cards plus selected-day lesson details and local class editor; searchable receipts below fee accounts; clickable fee totals opening matching accounts; and attention bell routing to the overview action queue. Student assessment filters remain in a focused dialog and grouped remarks use accessible row labels.
+- Fixed invalid whitespace-only JSX text nodes introduced during source recovery; they had generated React Native Web warnings and blocked mobile navigation. Added responsive week-at-a-glance schedule cards without changing the local-only demo boundary.
+- Verification: `npm run typecheck:mobile` passed; `deno check supabase/functions/process-syllabus-jobs/index.ts` passed; `npx playwright test --workers=1` passed all 25 tests; `git diff --check` passed. Playwright used its configured localhost web server. No browser connector or remote database write was used.
+- All new admin data/actions remain fictional and in-memory. Salary records do not transfer money; announcements/alerts/reminders are prepared only; receipts are illustrative; no admin Supabase reads/writes were added. See `apps/mobile/src/features/admin/AdminDashboardScreen.tsx` and `e2e/whole-app-ux.spec.ts`.
+
+## Follow-up — 2026-12-15 live re-audit and date consistency
+
+- Restored and rechecked the connected project `pllvfzmhrixthtvammcq` read-only. It is `ACTIVE_HEALTHY` with 28 public tables, all RLS-enabled; 50 policies; one view; 10 public functions; and 11 recorded migration versions matching the 11 local files. Exact SQL counts confirm one curriculum catalog and 17 topics; all other public tables are empty. There are no Auth users, Storage buckets, or deployed Edge Functions. No remote schema or data changes were made.
+- Supabase lint returned two warning groups: six `SECURITY DEFINER` functions executable by authenticated users and duplicate permissive SELECT policies on `announcement_reads`. The four syllabus write functions check assigned staff/centre admin; the two parent assessment functions verify guardian links. Keep these advisories visible and validate access with role-specific synthetic tests before changing grants or policies.
+- Fixed the hardcoded past dates in the teacher leave E2E by generating dates in the browser's local timezone. Admin fee-preview due dates now stay consistent with relative aging labels. Added pending-verification and outstanding-balance summary cards; the verification metric and matching account list follow standard, batch and course-board filters. The six summary cards use a three-column desktop and two-column phone layout; the course index count includes a separating space. README and syllabus-engine deployment notes now reflect the live migration/schema state.
+- `npm run typecheck:mobile` passed; the focused admin fee test passed after the metric and board-filter changes; the full serial suite passed all 26 tests. `git diff --check` passed with only existing line-ending notices. Desktop and phone-width admin previews were visually inspected. This preview remains synthetic and in-memory; live authenticated user journeys are blocked by the empty Auth and organization tables.
+
+## Follow-up — 2026-12-15 Admin detail and timetable pass
+
+- Kept published diaries in the Faculty Class diary view with the parent-style layout, and removed them from the teacher profile. Receipt search matches the displayed receipt number; student report outcomes use “Good progress” and “Making progress.” Playwright covers student recipient search, the local salary ledger action, and result-filter choices.
+- Simplified student attendance by removing the duplicate Present tile and using consistent “Unexcused absences” / “Approved leave” labels; the leave card now says it is not counted as absent.
+- Timetable class creation parses time ranges and rejects overlapping lessons instead of checking only identical time strings. Invalid ranges show a format hint. Changes remain browser-local preview state.
+- `npm run typecheck:mobile`, all 26 serial Playwright tests, and `git diff --check` passed. Expo Web at `http://localhost:8082/admin` returned HTTP 200 after a clean rebuild. No salary transfer, notification delivery, or real admin database write is performed.
+
+## Follow-up — 2026-12-15 Admin panel sizing and student details
+
+- Installed UI UX Pro Max to `C:\Users\acer\.codex\skills\ui-ux-pro-max` and applied its dashboard-density, responsive-layout and accessible chart guidance. Dynamic Faculty and Announcement panels now size to their contents; adding a faculty record expands the directory; Attendance and Salary panels fit their lists. Recipient chips remain inside the announcement panel when search is open.
+- Student selection now has one outer “View details” action for the selected group. The detail dialog shows an attendance donut with text legend, academic bars, fees, guardian, leave and remarks; previous/next navigation cycles only through selected students. Reminder controls now explain their states and have regression coverage for selection, cadence, enable/apply, daily-all, clear and pause.
+- Playwright checked panel bounds at 1105×536, teacher growth, student detail navigation, reminder controls and the 390px detail view. Mobile TypeScript and all 26 Playwright tests pass; `git diff --check` is clean apart from existing line-ending notices. Preview data/actions remain local only.
+
+## Follow-up — 2026-12-15 demo fee reporting and remarks metrics
+
+- Added a parent fee-payment report for demo invoices: parents can report a partial amount, choose UPI, cash, or bank transfer (NEFT/IMPS/RTGS/Other), and optionally supply a transaction reference. Reports remain pending until the centre confirms the actual amount and method; only confirmed demo payments reduce the invoice balance and receive a receipt.
+- Added the Fees “Payment confirmations” workflow for reviewing parent reports or directly recording a centre-received payment. Confirmation issues a locally generated receipt and updates the demo account/collection totals. The top-right attention control counts pending reports and routes to Fees.
+- Rebuilt the Student remarks summary into three responsive, higher-contrast metric cards with distinct labels, values, and supporting copy.
+- Validation: `npm run typecheck:mobile` and `git diff --check` pass; `http://localhost:8082/admin` returns HTTP 200. Rendered snapshots confirmed the Fees payment form and Student remarks metrics. No test suite was run for this follow-up.
+- This uses same-origin browser localStorage for the demo only. No bank/UPI transaction is initiated; no real receipt is issued; parent reports are not persisted to Supabase or delivered as production push notifications. Real persistence requires an authenticated admin payment policy and server-side receipt/ledger integration.
+
+## Follow-up — 2026-12-16 notification and diary alert controls
+
+- The admin notification bell opens a routed inbox for reported fee payments, requests, missing class diaries, and overdue fee accounts. Parent fee UPI handoff keeps the existing unavailable-UPI message; demo parents have a separate “Report a payment already made” action.
+- Diary submissions now include manual alert preparation and a configurable automatic alert time, with explicit preview-only feedback; this interface does not deliver messages or run a background scheduler.
+- Added a local salary-payment schema migration with organization-scoped admin RLS, transfer method/rail checks, and receipt identifiers. It is not applied to the connected project or wired to the demo UI pending real authenticated admin and teacher records.
+- Verification: mobile typecheck passed; parent fee E2E passed 2/2; full E2E previously had one parent fee failure, fixed and retested focused. Other profile/timetable redesign and production notification delivery remain outstanding.
+
+## Follow-up — 2026-12-16 Faculty salary payment dialog
+
+- Split each salary row into Pay now and Record payment actions. Pay now opens a configured faculty UPI intent only when a faculty UPI VPA is supplied; otherwise it reports that the recipient setup is missing. Record payment opens a dedicated dialog with amount due, editable amount paid, and a clear payment method selector. Removed the optional reference input.
+- Added bank transfer methods NEFT, IMPS, RTGS, Cheque, and Other; updated the salary table constraint in Supabase and local migrations to allow Cheque. The recording interaction generates a demo receipt notice; it is not wired to Supabase rows yet because the connected project has no organizations, profiles, or Auth users.
+- Validation: mobile typecheck and focused salary E2E pass. UI guidance applied: stronger text contrast and clearly labeled form sections; transfer rails confirmed against RBI payment method references.
+
+## Follow-up — 2026-12-16 Students Overview QUANT pass
+
+- Kept this pass to the Students Overview. Removed the decorative attendance donut, duplicated percentage, oversized dark hero and colorful tile layout. The daily attendance panel now has one primary rate, a labeled present/absent/approved-leave breakdown, and a restrained segmented bar. Class attendance is grouped by grade and batch with exact counts, accessible status labels, and responsive layout. Refined follow-up and assessment signals; pending leave requests no longer appear as approved leave.
+- Validation: mobile TypeScript passed; the affected desktop and phone Playwright cases passed 2/2. The 390px preview was reviewed: status values remain visible together and document width equals viewport. All figures are synthetic preview data; the other Students tabs were left alone.
+
+## Follow-up — 2026-12-16 Fees page redesign
+
+- Reorganized Admin Fees around the collection workflow: one term collection summary with billed and recorded totals, a progress indicator, and compact clickable balances for outstanding, pending verification, past due, and extensions. Kept parent payment reports in a distinct review queue, followed by class balances, searchable student accounts, receipts, and reminder setup.
+- Removed duplicated KPI presentation and clarified that only recorded payments count toward collection. Tightened panel headings and responsive wrapping for narrow screens while retaining the existing account, review, receipt, and reminder interactions.
+- `npm run typecheck:mobile` passed and `git diff --check` passed. Desktop and 390px previews were reviewed earlier in this pass. The current Chrome context is signed out and only shows the admin setup gate.
+- Fee records and actions remain demo-only browser-local state; no bank/UPI transfer or Supabase persistence is performed.
+
+## Follow-up — 2026-12-17 Admin dark appearance
+
+- Added an accessible appearance toggle to the Admin workspace, with saved per-platform preference and a system-theme default. Dark mode applies through shared Admin primitives to navigation, panels, forms, filters, account cards, dialogs, text, icons, status surfaces, and attendance charts; existing green, amber, rose, and blue meanings remain distinct. Status bar appearance follows the selection.
+- Applied UI UX Pro Max guidance for an operations app shell, restrained OLED palette, contrast, mobile reflow, and accessible control names. Kept the existing type system and product identity instead of its playful coding-font suggestion.
+- Validation: `npm run typecheck:mobile` passed; rendered desktop Overview and Fees plus the narrow Fees layout at the 500px Chrome viewport minimum were reviewed in dark mode; `git diff --check` passed.
+- Admin records and business actions remain local demo state. This visual/theme change does not make the admin preview production-ready or add Supabase persistence/authentication.
+
+## Follow-up — 2026-12-17 desktop admin visual refinement
+
+- Reworked the desktop dark treatment to use one graphite surface system instead of large blue/green/amber/red card fills. Status colors now sit in compact icons, dots, and progress marks. Kept the operational summary unboxed, reduced dark-mode card rounding and small heading weight, and pinned the labeled navigation open on desktop so destinations stay visible.
+- Validation: `npm run typecheck:mobile` and `git diff --check` passed. Reviewed the live desktop Overview after the refinement. Admin records and workflows remain the development preview.
+
+## Follow-up — 2026-12-17 Admin dark-mode restraint
+
+- Applied UI UX Pro Max dark-mode contrast and semantic-color guidance across Admin primitives. Large status-tinted fills now use neutral graphite surfaces; only compact status marks and explicit primary controls retain color. Disabled shadows/elevation in dark mode and kept desktop navigation expanded with labels.
+- Validation: mobile TypeScript and `git diff --check` passed. The Pro Max CLI search could not run because Python is unavailable; a fresh desktop browser render could not be opened because the sandbox browser timed out on localhost. Earlier desktop render remains available in the preceding follow-up.

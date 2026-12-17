@@ -19,7 +19,7 @@ The browser build is for local design review and Playwright. Native builds store
 
 ## Data and migrations
 
-The Supabase project is configured under `supabase/`. The new syllabus engine migrations define versioned term plans, topic catalogs, durable diary jobs, reviewed topic evidence, and guardian announcement read receipts. The supplied Gravitation catalog is a limited test dataset, not a complete standard curriculum. Apply migrations and deploy the Edge Function using the steps in [SYLLABUS-ENGINE.md](docs/SYLLABUS-ENGINE.md). The migration and worker have not been applied/deployed to the connected Supabase project from this workspace.
+The Supabase project is configured under `supabase/`. The syllabus engine migrations define versioned term plans, topic catalogs, durable diary jobs, reviewed topic evidence, and guardian announcement read receipts. The supplied Gravitation catalog is a limited test dataset, not a complete standard curriculum. The connected Supabase project currently records all 11 local migrations, including the engine schema and seed. The Edge Function is not deployed; see [SYLLABUS-ENGINE.md](docs/SYLLABUS-ENGINE.md) for current status and deployment prerequisites.
 
 The app uses an invite-only email one-time-code flow. Production use also needs the centre’s approved invitation process, email delivery configuration, and real parent-to-learner links. Do not add real student data to local preview fixtures.
 

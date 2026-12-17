@@ -58,17 +58,16 @@ flowchart LR
 
 ## Deploy and configure
 
-The live project is now accessible through the Supabase connector. Project `Sandyboard` (`pllvfzmhrixthtvammcq`) is healthy, but the syllabus engine is not deployed: the live database has 21 empty public tables, no curriculum catalog tables, and no Edge Functions. The current local engine migrations are `20261207130000_syllabus_engine.sql` and `20261207140000_seed_gravitation_catalog.sql`.
+The live project `Sandyboard` (`pllvfzmhrixthtvammcq`) is healthy. It has 28 public tables with RLS enabled, 50 policies, one view, 10 public functions, and all 11 local migration versions recorded. The syllabus engine schema and Gravitation seed are present: one catalog and 17 topics. The other 26 public tables are empty, there are no Auth users or Storage buckets, and no Edge Functions are deployed. The local migration set matches the remote migration versions; earlier notes describing 21 tables, nine versions, or migration drift are stale.
 
-Before applying them, reconcile local migration filenames with Supabase's nine recorded migration versions. Three fees/assessment migrations have matching names but different remote IDs and local filename prefixes; details are in `docs/CHANGE-MAP.md`. Do not push migrations until this drift is explained and the final migration set is reviewed. No remote changes were made during the inventory.
+No remote migration changes were made during this inventory. Before production role testing, create a safe synthetic organization and test identities in a dedicated test environment, then exercise the RLS paths for guardians, assigned teachers, and admins. Do not add real student records to the current empty project as a substitute for a test plan.
 
-After migration history is reconciled:
+To deploy the worker after its operational configuration is reviewed:
 
-1. Apply the reviewed syllabus schema and sample catalog to the intended Supabase project.
-2. Verify the new tables, RLS policies, progress view, queue RPCs, and sample topic rows with read-only queries and role-specific tests.
-3. Deploy `process-syllabus-jobs`. Add `SYLLABUS_WORKER_SECRET` to Edge Function secrets. Add `OPENAI_API_KEY` only if meaning-based matching is desired; exact alias matching still runs without it. Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions. Never put the worker secret, model key, or service-role key in Expo/mobile environment variables.
-4. Configure a Supabase scheduled function to POST to the function URL with the `x-worker-secret` header. A short schedule drains the durable queue in small batches. Do not expose the secret in source control or app logs.
-5. Confirm a teacher has an assigned `batch_subjects` record, the correct catalog is loaded, and each parent has a guardian link before checking real role-scoped data.
+1. Review the local worker against the current database schema and its security advisories.
+2. Deploy `process-syllabus-jobs` only after setting `SYLLABUS_WORKER_SECRET` as an Edge Function secret. Add `OPENAI_API_KEY` only if meaning-based matching is desired; exact alias matching still runs without it. Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions. Never put the worker secret, model key, or service-role key in Expo/mobile environment variables.
+3. Configure a Supabase scheduled function to POST to the function URL with the `x-worker-secret` header. A short schedule drains the durable queue in small batches. Do not expose the secret in source control or app logs.
+4. Confirm a teacher has an assigned `batch_subjects` record, the correct catalog is loaded, and each parent has a guardian link before checking real role-scoped data.
 
 Local Playwright and type checks do not prove live SQL/RLS/worker behavior. The remote integration checks above are still outstanding.
 

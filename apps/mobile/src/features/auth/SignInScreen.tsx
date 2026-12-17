@@ -309,7 +309,7 @@ const styles = StyleSheet.create({
   markSquareAccent: { backgroundColor: '#AFC0FF' },
   brandName: { color: colors.ink, fontSize: 18, fontWeight: '700', letterSpacing: -0.5 },
   portalPill: { marginLeft: 3, backgroundColor: colors.primaryTint, borderRadius: radii.pill, paddingHorizontal: 9, paddingVertical: 5 },
-  portalPillText: { color: colors.primaryDark, fontSize: 9, fontWeight: '800', letterSpacing: 0.9 },
+  portalPillText: { color: colors.primaryDark, fontSize: 11, fontWeight: '800', letterSpacing: 0.9 },
   intro: { marginTop: 52, marginBottom: 28 },
   eyebrow: { color: colors.primaryDark, fontSize: 11, fontWeight: '800', letterSpacing: 1.2, marginBottom: 13 },
   title: { color: colors.ink, fontSize: 40, lineHeight: 45, letterSpacing: -1.7, fontWeight: '700' },
