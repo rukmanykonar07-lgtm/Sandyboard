@@ -34,5 +34,13 @@ export function summarizeSyllabusUnits(
     completedUnitDates: units
       .flatMap((unit) => unit.status === 'completed' && unit.completed_on ? [unit.completed_on] : [])
       .sort((left, right) => left.localeCompare(right)),
+    topics: units.map((unit) => ({
+      id: unit.id,
+      code: unit.unit_code,
+      title: unit.title,
+      status: unit.status,
+      completedOn: unit.completed_on ?? null,
+    })),
+    termNumber: null,
   };
 }

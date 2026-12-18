@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -14,6 +14,7 @@ import { useRouter } from 'expo-router';
 import {
   ArrowRight,
   Bell,
+  BookOpenCheck,
   BookOpenText,
   CalendarDays,
   Check,
@@ -28,7 +29,7 @@ import {
   X,
 } from 'lucide-react-native';
 import Svg, { Circle, G } from 'react-native-svg';
-import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
+import Animated, { cancelAnimation, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
 import { AttendanceDetailSheet } from './AttendanceDetailSheet';
 import { SyllabusDetailSheet } from './SyllabusDetailSheet';
@@ -37,26 +38,48 @@ import { dateKey, greetingFor, shortDateLabel, weekDays } from './home-date';
 import type { DayStatus, HomeSession, ParentAnnouncement, ParentLearner, ParentRemark, ParentSyllabusProgress } from './home-types';
 import { getSyllabusPercent } from './syllabus-math';
 import { useParentHome } from './use-parent-home';
+import { markAnnouncementRead } from './home-service';
 import { colors, motion, radii, spacing } from '@/design/tokens';
 import { useSession } from '@/providers/SessionProvider';
+import { useParentLearnerSelection } from '@/providers/ParentLearnerProvider';
 
 export function ParentHomeScreen() {
   const router = useRouter();
   const reducedMotion = useReducedMotion();
   const { state: sessionState, signOut } = useSession();
   const { data, isLoading, isError, isRefetching, refetch } = useParentHome();
-  const [selectedLearnerId, setSelectedLearnerId] = useState<string | null>(null);
+  const { selectedLearnerId, setSelectedLearnerId } = useParentLearnerSelection();
   const [selectedDay, setSelectedDay] = useState(() => dateKey(new Date()));
   const [attendanceOpen, setAttendanceOpen] = useState(false);
   const [syllabusOpen, setSyllabusOpen] = useState(false);
   const [learnerPickerOpen, setLearnerPickerOpen] = useState(false);
   const [announcementsOpen, setAnnouncementsOpen] = useState(false);
+  const [readAnnouncementIds, setReadAnnouncementIds] = useState<string[]>([]);
   const [accountOpen, setAccountOpen] = useState(false);
 
   const learner = useMemo(() => {
     if (!data?.learners.length) return null;
     return data.learners.find((item) => item.id === selectedLearnerId) ?? data.learners[0];
   }, [data?.learners, selectedLearnerId]);
+  const readReceiptOwner = sessionState.status === 'signed-in' ? sessionState.session.user.id : sessionState.status;
+  useEffect(() => { setReadAnnouncementIds([]); }, [readReceiptOwner]);
+  const learnerAnnouncementsForBell = data?.announcements.filter((item) => item.organizationId === learner?.organizationId) ?? [];
+  useEffect(() => {
+    if (!data) return;
+    setReadAnnouncementIds((current) => {
+      const serverRead = data.announcements.filter((item) => item.readAt !== null).map((item) => item.id);
+      return [...new Set([...serverRead, ...current])];
+    });
+  }, [data?.announcements]);
+  const hasUnreadAnnouncements = learnerAnnouncementsForBell.some((item) => !readAnnouncementIds.includes(item.id) && item.readAt === null);
+  const bellRotation = useSharedValue(0);
+  const bellMotionStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${bellRotation.value}deg` }] }));
+  useEffect(() => {
+    if (!hasUnreadAnnouncements || reducedMotion) { cancelAnimation(bellRotation); bellRotation.value = 0; return; }
+    bellRotation.value = withRepeat(withSequence(withTiming(-14, { duration: 90 }), withTiming(14, { duration: 90 }), withTiming(-10, { duration: 80 }), withTiming(0, { duration: 80 }), withDelay(1300, withTiming(0, { duration: 1 }))), 30, false);
+    const stop = setTimeout(() => { cancelAnimation(bellRotation); bellRotation.value = 0; }, 90_000);
+    return () => { clearTimeout(stop); cancelAnimation(bellRotation); };
+  }, [hasUnreadAnnouncements, reducedMotion, bellRotation]);
 
   if (isLoading && !data) {
     return <LoadingHome />;
@@ -134,10 +157,10 @@ export function ParentHomeScreen() {
               onPress={() => setAnnouncementsOpen(true)}
               style={styles.iconButton}
               accessibilityRole="button"
-              accessibilityLabel={`Centre updates, ${learnerAnnouncements.length} available`}
+              accessibilityLabel={`Centre updates, ${hasUnreadAnnouncements ? 'unread updates' : 'no unread updates'}, ${learnerAnnouncements.length} available`}
             >
-              <Bell size={20} color={colors.ink} strokeWidth={1.9} />
-              {learnerAnnouncements.length > 0 ? <View style={styles.notificationDot} /> : null}
+              <Animated.View style={bellMotionStyle}><Bell size={20} color={hasUnreadAnnouncements ? colors.absent : colors.ink} strokeWidth={1.9} /></Animated.View>
+              {hasUnreadAnnouncements ? <View style={styles.notificationDot} /> : null}
             </Pressable>
             <Pressable onPress={() => setAccountOpen(true)} style={styles.avatarButton} accessibilityRole="button" accessibilityLabel="Open account options">
               <CircleUserRound size={21} color={colors.primaryDark} strokeWidth={1.8} />
@@ -259,7 +282,7 @@ export function ParentHomeScreen() {
           <EmptyCard
             icon={<BookOpenText size={18} color={colors.primaryDark} />}
             title="Syllabus progress is not available yet"
-            copy="When your centre shares its subject plan, completed units will appear here."
+            copy="When teachers publish the term plan, completed topics will appear here."
           />
         )}
 
@@ -339,6 +362,16 @@ export function ParentHomeScreen() {
       <AnnouncementsSheet
         visible={announcementsOpen}
         announcements={learnerAnnouncements}
+        readIds={readAnnouncementIds}
+        onRead={(id) => {
+          setReadAnnouncementIds((current) => current.includes(id) ? current : [...current, id]);
+          const announcement = learnerAnnouncements.find((item) => item.id === id);
+          if (announcement && sessionState.status === 'signed-in') {
+            void markAnnouncementRead(id, announcement.organizationId, sessionState.session.user.id).catch((error) => {
+              if (__DEV__) console.warn('[Sandyboard] announcement read receipt was not saved', error);
+            });
+          }
+        }}
         unavailable={data.unavailable.announcements}
         onClose={() => setAnnouncementsOpen(false)}
         onRetry={() => void refetch()}
@@ -349,6 +382,7 @@ export function ParentHomeScreen() {
         email={sessionState.status === 'signed-in' ? sessionState.session.user.email ?? null : null}
         demo={sample}
         onClose={() => setAccountOpen(false)}
+        onTeacherDemo={() => { setAccountOpen(false); router.push('/teacher/syllabus'); }}
         onSignOut={() => {
           setAccountOpen(false);
           void signOut();
@@ -639,7 +673,7 @@ function SyllabusProgressCard({ subject }: { subject: ParentSyllabusProgress }) 
         <View style={[styles.syllabusFill, { width: `${percent ?? 0}%` }]} />
       </View>
       <View style={styles.syllabusDetails}>
-        <Text style={styles.syllabusCount}>{subject.completedUnits} of {subject.totalUnits} units covered</Text>
+        <Text style={styles.syllabusCount}>{subject.completedUnits} of {subject.totalUnits} topics covered</Text>
         {subject.currentUnit ? <Text style={styles.syllabusCurrent} numberOfLines={1}>Now: {subject.currentUnit}</Text> : null}
       </View>
     </View>
@@ -814,12 +848,16 @@ function LearnerPicker({
 function AnnouncementsSheet({
   visible,
   announcements,
+  readIds,
+  onRead,
   unavailable,
   onClose,
   onRetry,
 }: {
   visible: boolean;
   announcements: ParentAnnouncement[];
+  readIds: string[];
+  onRead: (id: string) => void;
   unavailable: boolean;
   onClose: () => void;
   onRetry: () => void;
@@ -838,11 +876,11 @@ function AnnouncementsSheet({
             <FeedUnavailable onRetry={onRetry} />
           ) : announcements.length ? (
             announcements.map((announcement) => (
-              <View key={announcement.id} style={styles.announcementListItem}>
-                <Text style={styles.announcementDate}>{shortDateLabel(announcement.publishedAt.slice(0, 10))}</Text>
+              <Pressable key={announcement.id} onPress={() => onRead(announcement.id)} style={[styles.announcementListItem, !readIds.includes(announcement.id) && styles.announcementUnread]} accessibilityRole="button" accessibilityState={{ selected: readIds.includes(announcement.id) }} accessibilityLabel={`${announcement.title}. ${readIds.includes(announcement.id) ? 'Read' : 'Unread; tap to mark read'}`}>
+                <View style={styles.announcementReadHeader}><Text style={styles.announcementDate}>{shortDateLabel(announcement.publishedAt.slice(0, 10))}</Text>{readIds.includes(announcement.id) ? <Text style={styles.announcementReadLabel}>READ</Text> : <Text style={styles.announcementUnreadLabel}>NEW · TAP WHEN READ</Text>}</View>
                 <Text style={styles.announcementTitle}>{announcement.title}</Text>
                 <Text style={styles.announcementCopy}>{announcement.body}</Text>
-              </View>
+              </Pressable>
             ))
           ) : (
             <EmptyCard icon={<Bell size={18} color={colors.primaryDark} />} title="No new announcements" copy="Updates from your centre will stay here until you’ve seen them." />
@@ -858,12 +896,14 @@ function AccountSheet({
   email,
   demo,
   onClose,
+  onTeacherDemo,
   onSignOut,
 }: {
   visible: boolean;
   email: string | null;
   demo: boolean;
   onClose: () => void;
+  onTeacherDemo: () => void;
   onSignOut: () => void;
 }) {
   return (
@@ -876,6 +916,7 @@ function AccountSheet({
             <Pressable onPress={onClose} style={styles.sheetClose} accessibilityRole="button" accessibilityLabel="Close account options"><X size={19} color={colors.ink} /></Pressable>
           </View>
           {email ? <Text style={styles.accountEmail}>{email}</Text> : <Text style={styles.accountEmail}>Previewing sample records on this development build.</Text>}
+          {demo ? <Pressable onPress={onTeacherDemo} style={styles.signOutButton} accessibilityRole="button"><BookOpenCheck size={17} color={colors.primaryDark} /><Text style={[styles.signOutButtonText, { color: colors.primaryDark }]}>Open teacher sample</Text></Pressable> : null}
           <Pressable onPress={onSignOut} style={({ pressed }) => [styles.signOutButton, pressed && styles.cardPressed]} accessibilityRole="button">
             <LogOut size={17} color={colors.absent} /><Text style={styles.signOutButtonText}>{demo ? 'Exit sample view' : 'Sign out'}</Text>
           </Pressable>
@@ -917,18 +958,18 @@ const styles = StyleSheet.create({
   learnerMeta: { color: colors.muted, fontSize: 12, marginTop: 3 },
   attendanceHero: { overflow: 'hidden', backgroundColor: colors.hero, borderRadius: 25, padding: 19, shadowColor: colors.hero, shadowOpacity: 0.16, shadowRadius: 18, shadowOffset: { width: 0, height: 9 }, elevation: 3 },
   heroTopLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  heroEyebrow: { color: '#C9D2F1', fontSize: 10, letterSpacing: 1, fontWeight: '700', marginTop: 3 },
+  heroEyebrow: { color: '#C9D2F1', fontSize: 11, letterSpacing: 1, fontWeight: '700', marginTop: 3 },
   heroWeek: { color: '#F7F7FB', fontSize: 16, lineHeight: 21, fontWeight: '800' },
   ringWrap: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center' },
   ringCenter: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   ringNumber: { color: colors.white, fontSize: 20, lineHeight: 22, fontWeight: '700' },
-  ringLabel: { color: '#C9D2F1', fontSize: 9, fontWeight: '800', letterSpacing: 0.4, marginTop: 1 },
+  ringLabel: { color: '#C9D2F1', fontSize: 11, fontWeight: '800', letterSpacing: 0.4, marginTop: 1 },
   heroHeadline: { color: colors.white, fontSize: 20, lineHeight: 26, fontWeight: '700', letterSpacing: -0.4, marginTop: 10, maxWidth: 360 },
   heroBody: { color: '#DFE5F8', fontSize: 13, lineHeight: 19, marginTop: 4 },
   weekStrip: { flexDirection: 'row', justifyContent: 'space-between', gap: 4, marginTop: 17 },
   weekDay: { flex: 1, minWidth: 0, minHeight: 66, alignItems: 'center', justifyContent: 'center', borderRadius: 14, paddingVertical: 6 },
   weekDayActive: { backgroundColor: '#4059A1' },
-  weekDayLabel: { color: '#C9D2F1', fontSize: 10, fontWeight: '700' },
+  weekDayLabel: { color: '#C9D2F1', fontSize: 11, fontWeight: '700' },
   weekDayLabelActive: { color: colors.white },
   weekDayDate: { color: colors.white, fontSize: 14, fontWeight: '700', marginTop: 2 },
   weekDayDateActive: { color: colors.white },
@@ -943,12 +984,12 @@ const styles = StyleSheet.create({
   heroDetailsText: { color: colors.white, fontSize: 13, fontWeight: '700' },
   heroButtonPressed: { opacity: 0.85, transform: [{ scale: 0.99 }] },
   sectionHeader: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 25, marginBottom: 12 },
-  sectionEyebrow: { color: colors.muted, fontSize: 10, lineHeight: 14, letterSpacing: 0.7, fontWeight: '600', marginTop: 3 },
+  sectionEyebrow: { color: colors.muted, fontSize: 11, lineHeight: 14, letterSpacing: 0.7, fontWeight: '600', marginTop: 3 },
   sectionTitle: { color: colors.ink, fontSize: 19, lineHeight: 24, letterSpacing: -0.4, fontWeight: '800' },
   todayBar: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 13, paddingVertical: 10, borderRadius: 18, backgroundColor: colors.primaryDark, marginTop: 24, marginBottom: 12 },
   todayBarIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
   todayBarCopy: { flex: 1 }, todayBarTitle: { color: colors.white, fontSize: 17, lineHeight: 21, fontWeight: '800' },
-  todayBarSubtitle: { color: '#D9E1FF', fontSize: 10, fontWeight: '700', letterSpacing: 0.5, marginTop: 3 },
+  todayBarSubtitle: { color: '#D9E1FF', fontSize: 11, fontWeight: '700', letterSpacing: 0.5, marginTop: 3 },
   todayBarLink: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: 12, backgroundColor: '#F4F6FF', paddingHorizontal: 9 },
   todayBarLinkText: { color: colors.primaryDark, fontSize: 11, fontWeight: '800' },
   textLink: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: 8 },
@@ -960,17 +1001,17 @@ const styles = StyleSheet.create({
   subjectIcon: { width: 41, height: 41, borderRadius: 14, backgroundColor: colors.primaryTint, alignItems: 'center', justifyContent: 'center' },
   subjectDetails: { flex: 1 },
   subjectMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  subjectTime: { color: colors.muted, fontSize: 10, letterSpacing: 0.5, fontWeight: '700' },
+  subjectTime: { color: colors.muted, fontSize: 11, letterSpacing: 0.5, fontWeight: '700' },
   subjectName: { color: colors.ink, fontSize: 16, fontWeight: '700', marginTop: 4 },
   statusPill: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 99, paddingHorizontal: 8, paddingVertical: 4 },
   statusPip: { width: 5, height: 5, borderRadius: 3 },
-  statusPillText: { fontSize: 10, fontWeight: '700' },
+  statusPillText: { fontSize: 11, fontWeight: '700' },
   todayDetails: { marginLeft: 52, paddingBottom: 1 },
   detailRule: { height: 1, backgroundColor: '#F0EEE7', marginTop: 10, marginBottom: 10 },
   lessonSummary: { color: colors.ink, fontSize: 14, lineHeight: 20 },
   lessonPending: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   homeworkRow: { borderTopWidth: 1, borderTopColor: '#F0EEE7', paddingTop: 10, marginTop: 10 },
-  homeworkLabel: { color: colors.caution, fontSize: 10, letterSpacing: 0.8, fontWeight: '800', marginBottom: 4 },
+  homeworkLabel: { color: colors.caution, fontSize: 11, letterSpacing: 0.8, fontWeight: '800', marginBottom: 4 },
   homeworkText: { color: colors.ink, fontSize: 13, lineHeight: 19, fontWeight: '600' },
   emptyCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.line, padding: 15 },
   emptyIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: colors.primaryTint, alignItems: 'center', justifyContent: 'center' },
@@ -1006,7 +1047,7 @@ const styles = StyleSheet.create({
   announcementCard: { backgroundColor: '#EEF0F9', borderRadius: 19, borderWidth: 1, borderColor: '#D9DEF1', padding: 16, marginTop: 24 },
   announcementTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   announcementLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  announcementEyebrow: { color: colors.primaryDark, fontSize: 10, letterSpacing: 0.8, fontWeight: '800' },
+  announcementEyebrow: { color: colors.primaryDark, fontSize: 11, letterSpacing: 0.8, fontWeight: '800' },
   announcementDate: { color: colors.muted, fontSize: 11 },
   announcementTitle: { color: colors.ink, fontSize: 15, lineHeight: 21, fontWeight: '700', marginTop: 10 },
   announcementCopy: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 5 },
@@ -1045,7 +1086,7 @@ const styles = StyleSheet.create({
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
   sheetTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   sheetTitleIcon: { width: 37, height: 37, borderRadius: 13, backgroundColor: colors.primaryTint, alignItems: 'center', justifyContent: 'center' },
-  sheetEyebrow: { color: colors.primaryDark, fontSize: 9, fontWeight: '800', letterSpacing: 1 },
+  sheetEyebrow: { color: colors.primaryDark, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   sheetTitle: { color: colors.ink, fontSize: 19, fontWeight: '700', letterSpacing: -0.4, marginTop: 3 },
   sheetClose: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   learnerOption: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 10, borderRadius: 15, marginTop: 4 },
@@ -1054,4 +1095,5 @@ const styles = StyleSheet.create({
   signOutButton: { minHeight: 49, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, paddingHorizontal: 13, backgroundColor: colors.absentTint, marginTop: 15 },
   signOutButtonText: { color: colors.absent, fontSize: 14, fontWeight: '700' },
   announcementListItem: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 16, padding: 14, marginBottom: 9 },
+  announcementUnread: { borderColor: '#E1A7A9', backgroundColor: '#FFF8F8' }, announcementReadHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, announcementReadLabel: { color: colors.muted, fontSize: 11, letterSpacing: 0.5, fontWeight: '800' }, announcementUnreadLabel: { color: colors.absent, fontSize: 11, letterSpacing: 0.4, fontWeight: '800' },
 });

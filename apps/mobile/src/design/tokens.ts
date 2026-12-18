@@ -1,5 +1,5 @@
 export const colors = {
-  canvas: '#F5F3EB',
+  canvas: '#F0F3FB',
   surface: '#FFFEFA',
   ink: '#24312B',
   muted: '#647269',
@@ -34,9 +34,9 @@ export const typeScale = {
   pageTitle: { fontSize: 29, lineHeight: 36, fontWeight: '800' as const, letterSpacing: -0.8 },
   sectionTitle: { fontSize: 19, lineHeight: 25, fontWeight: '800' as const, letterSpacing: -0.35 },
   cardTitle: { fontSize: 15, lineHeight: 21, fontWeight: '700' as const },
-  body: { fontSize: 13, lineHeight: 20, fontWeight: '400' as const },
-  supporting: { fontSize: 12, lineHeight: 18, fontWeight: '400' as const },
-  caption: { fontSize: 10, lineHeight: 14, fontWeight: '600' as const },
+  body: { fontSize: 15, lineHeight: 22, fontWeight: '400' as const },
+  supporting: { fontSize: 13, lineHeight: 19, fontWeight: '400' as const },
+  caption: { fontSize: 11, lineHeight: 15, fontWeight: '600' as const },
 } as const;
 
 export const radii = {

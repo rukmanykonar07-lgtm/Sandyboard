@@ -12,22 +12,19 @@ test('parent can compare progress and inspect assessment results', async ({ page
   await expect(page.getByText('+6 pts')).toBeVisible();
   await expect(page.getByText('75%', { exact: true })).toBeVisible();
   await expect(page.getByText('81%', { exact: true })).toBeVisible();
-  await expect(page.getByText('18 of 31 units')).toBeVisible();
+  await expect(page.getByText('18 of 31 topics')).toBeVisible();
   await expect(page.getByText('Syllabus progress', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('58%', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'View detailed syllabus progress' }).click();
   const syllabusDetails = page.getByRole('dialog', { name: 'Syllabus coverage' });
-  await expect(syllabusDetails.getByText('18 / 31 units')).toBeVisible();
+  await expect(syllabusDetails.getByText('18 / 31 topics')).toBeVisible();
   await syllabusDetails.getByRole('tab', { name: 'This month' }).click();
   await expect(syllabusDetails.getByRole('tab', { name: 'This month, selected' })).toBeVisible();
   await page.getByRole('button', { name: 'Close syllabus details' }).click();
   await expect(page.getByText('Aayan 78%', { exact: true })).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Exams' }).click();
   const exam = page.getByRole('button', { name: 'English, Reading assessment, scored 37 out of 50' });
   await expect(exam).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Mathematics, Unit check, scored 31 out of 40' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'All', exact: true }).click();
   const termPicker = page.getByRole('button', { name: /Assessment term: All terms/ });
   await termPicker.click();
   await page.getByRole('button', { name: 'Term 1', exact: true }).click();
@@ -40,7 +37,6 @@ test('parent can compare progress and inspect assessment results', async ({ page
   await exam.click();
   await expect(page.getByText('Aayan’s score 74% · batch average 76%')).toBeVisible();
 
-  await page.getByRole('button', { name: 'All', exact: true }).click();
   await page.getByRole('button', { name: /View Term 2 results/ }).click();
   const termSheet = page.getByRole('dialog', { name: 'Term 2 results' });
   await expect(termSheet).toBeVisible();

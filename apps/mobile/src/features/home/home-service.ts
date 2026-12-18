@@ -76,6 +76,22 @@ const announcementsSchema = z.array(
   }),
 );
 
+const syllabusTopicRowsSchema = z.array(z.object({
+  organization_id: z.string().uuid(),
+  batch_id: z.string().uuid(),
+  subject_id: z.string().uuid(),
+  plan_version_id: z.string().uuid(),
+  term_number: z.number().int().min(1).max(4),
+  academic_year: z.string(),
+  subject_name: z.string(),
+  topic_id: z.string(),
+  sequence_order: z.number().int(),
+  topic_title: z.string(),
+  topic_code: z.string(),
+  progress_status: z.enum(['planned', 'in_progress', 'completed']),
+  completed_on: z.string().nullable(),
+}));
+
 const syllabusUnitsSchema = z.array(
   z.object({
     id: z.string().uuid(),
@@ -188,7 +204,7 @@ export async function getParentHomeSnapshot(userId: string): Promise<ParentHomeS
   const fromDate = dateKey(addDays(new Date(), -35));
   const throughDate = dateKey(addDays(new Date(), 7));
 
-  const [sessionFeed, remarkFeed, announcementFeed, syllabusFeed] = await Promise.all([
+  const [sessionFeed, remarkFeed, announcementFeed, syllabusFeed, syllabusTopicFeed] = await Promise.all([
     batchIds.length
       ? readFeed(
           'class and attendance',
@@ -268,6 +284,16 @@ export async function getParentHomeSnapshot(userId: string): Promise<ParentHomeS
         .order('sequence_order', { ascending: true })
         .limit(500),
     ),
+    readFeed(
+      'term syllabus topics',
+      supabase.from('parent_syllabus_topic_progress')
+        .select('organization_id, batch_id, subject_id, plan_version_id, term_number, academic_year, subject_name, topic_id, sequence_order, topic_title, topic_code, progress_status, completed_on')
+        .in('batch_id', batchIds)
+        .in('organization_id', organizationIds)
+        .order('term_number', { ascending: true })
+        .order('sequence_order', { ascending: true })
+        .limit(2000),
+    ),
   ]);
 
   const rawSessions = sessionsSchema.parse(sessionFeed.rows);
@@ -318,32 +344,57 @@ export async function getParentHomeSnapshot(userId: string): Promise<ParentHomeS
     createdAt: remark.created_at,
   }));
 
-  const announcements = announcementsSchema.parse(announcementFeed.rows).map((item) => ({
+  const rawAnnouncements = announcementsSchema.parse(announcementFeed.rows);
+  const announcementIds = rawAnnouncements.map((announcement) => announcement.id);
+  const readFeedResult = announcementIds.length
+    ? await readFeed('announcement read receipts', supabase.from('announcement_reads')
+        .select('announcement_id, read_at')
+        .in('announcement_id', announcementIds)
+        .eq('guardian_user_id', userId))
+    : { rows: [], unavailable: false };
+  const readAtByAnnouncement = new Map(readFeedResult.rows.map((receipt) => [
+    (receipt as { announcement_id: string; read_at: string }).announcement_id,
+    (receipt as { announcement_id: string; read_at: string }).read_at,
+  ]));
+  const announcements = rawAnnouncements.map((item) => ({
     id: item.id,
     organizationId: item.organization_id,
     title: item.title,
     body: item.body,
     publishedAt: item.published_at,
+    readAt: readAtByAnnouncement.get(item.id) ?? null,
   }));
 
   const unitRows = syllabusUnitsSchema.parse(syllabusFeed.rows);
+  const topicRows = syllabusTopicRowsSchema.parse(syllabusTopicFeed.rows);
   const syllabus: ParentSyllabusProgress[] = learners.flatMap((learner) => {
     const currentBatchIds = new Set(
       learner.enrollmentHistory
         .filter((enrollment) => isEnrollmentActiveOn({ started_on: enrollment.startedOn, ended_on: enrollment.endedOn }, today))
         .map((enrollment) => enrollment.batchId),
     );
+    const newPlanGroups = new Map<string, typeof topicRows>();
+    for (const topic of topicRows) {
+      if (topic.organization_id !== learner.organizationId || !currentBatchIds.has(topic.batch_id)) continue;
+      const groupKey = `${topic.batch_id}:${topic.subject_id}:${topic.plan_version_id}`;
+      const group = newPlanGroups.get(groupKey) ?? [];
+      group.push(topic);
+      newPlanGroups.set(groupKey, group);
+    }
+    const groupsWithPublishedPlans = new Set([...newPlanGroups.values()].map((group) => `${group[0].batch_id}:${group[0].subject_id}`));
+
     const subjectGroups = new Map<string, typeof unitRows>();
 
     for (const unit of unitRows) {
       if (unit.organization_id !== learner.organizationId || !currentBatchIds.has(unit.batch_id)) continue;
+      if (groupsWithPublishedPlans.has(`${unit.batch_id}:${unit.subject_id}`)) continue;
       const groupKey = `${unit.batch_id}:${unit.subject_id}`;
       const group = subjectGroups.get(groupKey) ?? [];
       group.push(unit);
       subjectGroups.set(groupKey, group);
     }
 
-    return [...subjectGroups.entries()].flatMap(([id, units]) => {
+    const legacySummaries = [...subjectGroups.entries()].flatMap(([id, units]) => {
       const summary = summarizeSyllabusUnits(
         `${learner.id}:${id}`,
         units[0]?.batch_subject?.subject?.name ?? 'Subject',
@@ -351,6 +402,32 @@ export async function getParentHomeSnapshot(userId: string): Promise<ParentHomeS
       );
       return summary ? [summary] : [];
     });
+    const termSummaries = [...newPlanGroups.entries()].flatMap(([groupId, rows]) => {
+      const sorted = [...rows].sort((a, b) => a.sequence_order - b.sequence_order);
+      const topics = sorted.map((row) => ({
+        id: row.topic_id,
+        code: row.topic_code,
+        title: row.topic_title,
+        status: row.progress_status,
+        completedOn: row.completed_on,
+      }));
+      const completedTopics = topics.filter((topic) => topic.status === 'completed');
+      const inProgressTopic = topics.find((topic) => topic.status === 'in_progress');
+      const percentComplete = topics.length ? Math.round((completedTopics.length / topics.length) * 100) : null;
+      if (percentComplete === null) return [];
+      return [{
+        id: `${learner.id}:${groupId}`,
+        subjectName: sorted[0].subject_name,
+        completedUnits: completedTopics.length,
+        totalUnits: topics.length,
+        percentComplete,
+        currentUnit: inProgressTopic?.title ?? null,
+        completedUnitDates: completedTopics.flatMap((topic) => topic.completedOn ? [topic.completedOn] : []).sort(),
+        topics,
+        termNumber: sorted[0].term_number as 1 | 2 | 3 | 4,
+      } satisfies ParentSyllabusProgress];
+    });
+    return [...termSummaries, ...legacySummaries];
   });
 
   return {
@@ -363,10 +440,20 @@ export async function getParentHomeSnapshot(userId: string): Promise<ParentHomeS
       sessions: sessionFeed.unavailable,
       remarks: remarkFeed.unavailable,
       announcements: announcementFeed.unavailable,
-      syllabus: syllabusFeed.unavailable,
+      syllabus: syllabusFeed.unavailable && syllabusTopicFeed.unavailable,
     },
     fetchedAt: new Date().toISOString(),
   };
+}
+
+export async function markAnnouncementRead(announcementId: string, organizationId: string, userId: string): Promise<void> {
+  if (!supabase) throw new Error('Sandyboard is not connected to its data service.');
+  const { error } = await supabase.from('announcement_reads').upsert({
+    announcement_id: announcementId,
+    organization_id: organizationId,
+    guardian_user_id: userId,
+  }, { onConflict: 'announcement_id,guardian_user_id', ignoreDuplicates: true });
+  if (error) throw new Error('We couldn’t save this announcement as read.');
 }
 
 export async function getAttendanceForMonth(

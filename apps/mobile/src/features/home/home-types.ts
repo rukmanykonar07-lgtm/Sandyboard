@@ -43,6 +43,15 @@ export type ParentAnnouncement = {
   title: string;
   body: string;
   publishedAt: string;
+  readAt: string | null;
+};
+
+export type ParentSyllabusTopic = {
+  id: string;
+  code: string | null;
+  title: string;
+  status: 'planned' | 'in_progress' | 'completed';
+  completedOn: string | null;
 };
 
 export type ParentSyllabusProgress = {
@@ -53,6 +62,8 @@ export type ParentSyllabusProgress = {
   percentComplete: number;
   currentUnit: string | null;
   completedUnitDates: string[];
+  topics: ParentSyllabusTopic[];
+  termNumber: 1 | 2 | 3 | 4 | null;
 };
 
 export type ParentHomeSnapshot = {

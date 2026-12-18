@@ -45,7 +45,7 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.canvas },
   content: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 32, flexGrow: 1 },
   brand: { color: colors.ink, fontSize: 18, fontWeight: '700', letterSpacing: -0.5, marginBottom: 42 },
-  eyebrow: { color: colors.primaryDark, fontSize: 10, fontWeight: '800', letterSpacing: 1.1, marginBottom: 13 },
+  eyebrow: { color: colors.primaryDark, fontSize: 11, fontWeight: '800', letterSpacing: 1.1, marginBottom: 13 },
   title: { color: colors.ink, fontSize: 34, lineHeight: 39, letterSpacing: -1.1, fontWeight: '700', maxWidth: 360 },
   description: { color: colors.muted, fontSize: 15, lineHeight: 23, marginTop: 11, maxWidth: 430 },
   card: { marginTop: 30, backgroundColor: colors.surface, borderRadius: radii.lg, borderColor: colors.line, borderWidth: 1, padding: 20 },

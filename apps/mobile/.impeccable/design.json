@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T12:00:09Z",
+  "title": "Design System: Sandyboard Admin",
+  "seededFrom": {
+    "id": "seed:ac159c28cbae5f17",
+    "name": "The Centre Course Index"
+  },
+  "extensions": {
+    "colorMeta": {
+      "navy": { "role": "primary", "displayName": "Centre Navy", "canonical": "#173B61", "tonalRamp": ["#06121F", "#0C2238", "#12314F", "#173B61", "#385A79", "#67819A", "#9BAFBE", "#D1DFE7"] },
+      "heading-ink": { "role": "neutral", "displayName": "Heading Ink", "canonical": "#18364E", "tonalRamp": ["#07121B", "#0B1E2C", "#102A3D", "#18364E", "#40596A", "#708391", "#A5B1B9", "#D7DEE2"] },
+      "body-ink": { "role": "neutral", "displayName": "Body Ink", "canonical": "#28465B", "tonalRamp": ["#0B141A", "#142530", "#1E3647", "#28465B", "#506777", "#7D909B", "#AFBBC1", "#DDE3E6"] },
+      "secondary-ink": { "role": "neutral", "displayName": "Secondary Blue Gray", "canonical": "#35596E", "tonalRamp": ["#0D171D", "#1B2E39", "#294553", "#35596E", "#5D7889", "#899DA9", "#B8C5CC", "#DFE5E8"] },
+      "muted-ink": { "role": "neutral", "displayName": "Muted Blue Gray", "canonical": "#526B78", "tonalRamp": ["#11181B", "#222D33", "#3A4C55", "#526B78", "#748892", "#9EADB4", "#C3CDD1", "#E5EAEC"] },
+      "paper": { "role": "neutral", "displayName": "Paper White", "canonical": "#FFFFFF", "tonalRamp": ["#161819", "#303435", "#505556", "#74797A", "#9A9E9F", "#BEC1C2", "#E1E3E4", "#FFFFFF"] },
+      "canvas": { "role": "neutral", "displayName": "Cool Canvas", "canonical": "#F2F5F4", "tonalRamp": ["#141817", "#28302D", "#414B47", "#66716C", "#909A95", "#B8C0BC", "#D7DDDA", "#F2F5F4"] },
+      "rule": { "role": "neutral", "displayName": "Quiet Rule", "canonical": "#D3DEDB", "tonalRamp": ["#101413", "#242C29", "#3D4945", "#66736E", "#929D99", "#B7C1BE", "#D3DEDB", "#F1F4F3"] },
+      "teal": { "role": "secondary", "displayName": "Index Teal", "canonical": "#2F7182", "tonalRamp": ["#0B1619", "#122C33", "#1F4C58", "#2F7182", "#548D9B", "#82AAB4", "#B2CBD1", "#E1ECEE"] },
+      "teal-wash": { "role": "neutral", "displayName": "Teal Wash", "canonical": "#E8EFED", "tonalRamp": ["#121715", "#26302C", "#414E49", "#687570", "#929E99", "#B8C3BF", "#D5DEDB", "#E8EFED"] },
+      "green": { "role": "tertiary", "displayName": "Confirmed Green", "canonical": "#24664F", "tonalRamp": ["#081512", "#102921", "#194536", "#24664F", "#4D826E", "#7FA595", "#B3CABE", "#E1ECE6"] },
+      "green-wash": { "role": "neutral", "displayName": "Green Wash", "canonical": "#E4F0EA", "tonalRamp": ["#101614", "#232E29", "#3B4B44", "#617168", "#8D9A93", "#B5C0BA", "#D2DCD6", "#E4F0EA"] },
+      "amber": { "role": "tertiary", "displayName": "Pending Amber", "canonical": "#815712", "tonalRamp": ["#1A1005", "#33220A", "#593B0E", "#815712", "#A27A3B", "#C0A16F", "#DCC9A8", "#F3EBDD"] },
+      "amber-wash": { "role": "neutral", "displayName": "Amber Wash", "canonical": "#FAF0DA", "tonalRamp": ["#1A140A", "#342A18", "#5B4B2D", "#89734C", "#B09E7D", "#CEBFA4", "#E7DCC9", "#FAF0DA"] },
+      "rose": { "role": "tertiary", "displayName": "Urgent Rose", "canonical": "#A5473E", "tonalRamp": ["#1E0D0B", "#3A1916", "#662821", "#A5473E", "#BB6C64", "#D09A95", "#E4C3C0", "#F3E2E0"] },
+      "rose-wash": { "role": "neutral", "displayName": "Rose Wash", "canonical": "#F8E9E6", "tonalRamp": ["#1A1110", "#332320", "#59403C", "#866B67", "#AD9692", "#CDBAB7", "#E5D7D5", "#F8E9E6"] },
+      "sidebar-active": { "role": "secondary", "displayName": "Active Teal", "canonical": "#2F7182", "tonalRamp": ["#0B1619", "#122C33", "#1F4C58", "#2F7182", "#548D9B", "#82AAB4", "#B2CBD1", "#E1ECEE"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Page heading", "purpose": "Current section title, set in Inter ExtraBold." },
+      "title": { "displayName": "Panel title", "purpose": "Operational group headings." },
+      "body": { "displayName": "Body", "purpose": "Supporting copy and record text." },
+      "label": { "displayName": "Compact label", "purpose": "Field captions, navigation, and state labels." }
+    },
+    "shadows": [
+      { "name": "filter-menu", "value": "0 5px 12px rgba(23,59,97,0.14)", "purpose": "Lift an open standard or batch menu above nearby records." }
+    ],
+    "motion": [],
+    "breakpoints": [
+      { "name": "wide", "value": "1020px", "purpose": "Switch between the desktop rail and the mobile navigation layout." }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Action",
+      "kind": "button",
+      "refersTo": "action-primary",
+      "description": "Compact dark-blue action used for explicit forward steps.",
+      "html": "<button class=\"ds-action-primary\">Continue <span aria-hidden=\"true\">→</span></button>",
+      "css": ".ds-action-primary { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 15px; border: 0; border-radius: 6px; background: #173B61; color: #FFFFFF; font: 700 13px Inter, sans-serif; } .ds-action-primary:hover { background: #2F7182; } .ds-action-primary:focus-visible { outline: 2px solid #2F7182; outline-offset: 2px; } .ds-action-primary:active { background: #12314F; }"
+    },
+    {
+      "name": "Scope Filter",
+      "kind": "input",
+      "refersTo": "filter-control",
+      "description": "Standard or batch selector that keeps the current reporting scope visible.",
+      "html": "<button class=\"ds-filter-control\"><span><small>Standard</small><strong>All standards</strong></span><span aria-hidden=\"true\">⌄</span></button>",
+      "css": ".ds-filter-control { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 184px; min-height: 48px; padding: 0 10px; border: 1px solid #B8CACB; border-radius: 6px; background: #FFFFFF; color: #173B61; text-align: left; font-family: Inter, sans-serif; } .ds-filter-control small { display: block; color: #526B78; font-size: 11px; font-weight: 700; } .ds-filter-control strong { color: #173B61; font-size: 13px; font-weight: 700; } .ds-filter-control:hover { background: #F2F5F4; } .ds-filter-control:focus-visible { outline: 2px solid #2F7182; outline-offset: 2px; } .ds-filter-control:active { background: #E8EFED; }"
+    },
+    {
+      "name": "Record Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Flat, ruled container for related centre records.",
+      "html": "<section class=\"ds-panel\"><h3>Needs attention</h3><p>Preview items awaiting a next step</p><div>Diary not submitted <span>Grade 10 · Batch B · Mathematics</span></div></section>",
+      "css": ".ds-panel { padding: 18px; border: 1px solid #D3DEDB; border-radius: 7px; background: #FFFFFF; color: #18364E; font-family: Inter, sans-serif; } .ds-panel h3 { margin: 0; color: #18364E; font-size: 17px; font-weight: 800; } .ds-panel p { margin: 4px 0 12px; color: #526B78; font-size: 12px; line-height: 18px; } .ds-panel div { padding: 12px 0; border-top: 1px solid #E1E8E5; font-size: 14px; font-weight: 700; } .ds-panel span { display: block; margin-top: 3px; color: #526B78; font-size: 12px; font-weight: 400; } .ds-panel:hover { border-color: #B8CACB; } .ds-panel:focus-within { outline: 2px solid #2F7182; outline-offset: 2px; }"
+    },
+    {
+      "name": "Desktop Navigation Item",
+      "kind": "nav",
+      "refersTo": "sidebar-item-active",
+      "description": "Selected destination in the ink-blue centre workspace rail.",
+      "html": "<a class=\"ds-nav-item ds-nav-item-active\" href=\"#overview\"><span aria-hidden=\"true\">▦</span> Overview</a>",
+      "css": ".ds-nav-item { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border-radius: 7px; color: #D1DFE7; font: 600 14px Inter, sans-serif; text-decoration: none; } .ds-nav-item-active { background: #2F7182; color: #FFFFFF; font-weight: 700; } .ds-nav-item:hover { background: #234B6D; color: #FFFFFF; } .ds-nav-item:focus-visible { outline: 2px solid #F0C66B; outline-offset: 2px; } .ds-nav-item:active { background: #2F7182; }"
+    },
+    {
+      "name": "Mobile Navigation",
+      "kind": "nav",
+      "refersTo": "sidebar-item-active",
+      "description": "Five primary destinations in the compact navy bottom bar.",
+      "html": "<nav class=\"ds-mobile-nav\"><a href=\"#overview\" class=\"ds-mobile-nav-item ds-mobile-nav-active\"><span aria-hidden=\"true\">▦</span>Overview</a><a href=\"#faculty\" class=\"ds-mobile-nav-item\"><span aria-hidden=\"true\">♙</span>Faculty</a><a href=\"#students\" class=\"ds-mobile-nav-item\"><span aria-hidden=\"true\">♧</span>Students</a></nav>",
+      "css": ".ds-mobile-nav { display: flex; justify-content: space-around; align-items: center; min-height: 64px; padding: 0 4px 5px; border-top: 1px solid #294F70; background: #173B61; font-family: Inter, sans-serif; } .ds-mobile-nav-item { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 50px; border-radius: 5px; color: #D1DFE7; font-size: 11px; font-weight: 600; text-decoration: none; } .ds-mobile-nav-active { background: #2F7182; color: #FFFFFF; font-weight: 800; } .ds-mobile-nav-item:hover { background: #234B6D; color: #FFFFFF; } .ds-mobile-nav-item:focus-visible { outline: 2px solid #F0C66B; outline-offset: -2px; } .ds-mobile-nav-item:active { background: #2F7182; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Centre Course Index",
+    "overview": "The Centre Course Index makes daily school operations feel orderly and legible. A deep ink-blue rail anchors the workspace, cool paper holds the records, and teal marks the course structure and active navigation. The visual language favors compact, ruled groups and clear hierarchy over decorative dashboard chrome.\n\nThe same standard → batch → subject structure carries across the overview and detail sections. On wide screens, the course index and attention list sit side by side; on narrow screens, information stacks and the five-item primary navigation stays at the bottom. The preview banner is part of the interface's trust language: all displayed figures and actions are synthetic development examples, not live centre records.",
+    "keyCharacteristics": ["Ink-blue navigation with a teal active state", "Cool paper surfaces grouped by fine rules and restrained corners", "Compact operational typography with clear status colors", "One consistent course hierarchy across sections"],
+    "rules": [
+      { "name": "The Status Tint Rule", "body": "Pair amber, green, and rose text with their corresponding pale wash; do not use a status hue alone to communicate state.", "section": "colors" }
+    ],
+    "dos": ["Do keep standard and batch scope visible beside the current section heading.", "Do group records by standard, then batch, then subject or person.", "Do use thin rules and tonal surfaces to distinguish groups before adding shadows.", "Do keep the development preview label and the synthetic-data disclosure visible on every preview section.", "Do keep overview information operational and avoid detailed learner/guardian records there."],
+    "donts": ["Don't imply sample figures, approvals, reminders, payments, or announcements are live or have been sent.", "Don't use a different dashboard hierarchy for each section; retain the centre course index.", "Don't rely on color alone for attendance, diary, fee, or request status.", "Don't compress the mobile course index into a horizontally scrolling table."]
+  }
+}

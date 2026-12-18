@@ -15,7 +15,8 @@
     "typecheck:mobile": "npm run typecheck --workspace @sandyboard/mobile",
     "test:e2e": "playwright test",
     "test:e2e:install": "playwright install chromium",
-    "verify:parent-web": "npm run typecheck:mobile && npm run test:e2e"
+    "verify:parent-web": "npm run typecheck:mobile && npm run test:e2e",
+    "verify:app": "npm run typecheck:mobile && deno check supabase/functions/process-syllabus-jobs/index.ts && npm run test:e2e"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2"
