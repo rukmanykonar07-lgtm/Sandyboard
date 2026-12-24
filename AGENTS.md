@@ -198,3 +198,10 @@
 ## Follow-up — 2026-12-18 Admin dark palette audit
 
 - Admin uses graphite surfaces with teal brand actions, warm text, and semantic green/amber/rose states. Translucent RGB colors are theme-aware; the Syllabus heatmap legend matches the dark gradient. All Admin sections and main sub-tabs plus four 500px layouts were reviewed; see `docs/CHANGE-MAP.md` for the palette, screenshots and validation.
+
+
+## Current status — 2026-12-25 Admin Overview
+
+- Preserved the user's newer uploaded Admin screen. Completed the Overview density/spacing pass, reserved axis-label space for the fee chart, added accessible chart-point selection and sample-only disclosures, paired desktop insight panels, and made compact academic rows and phone quick actions clearer. See `docs/CHANGE-MAP.md` for the detailed mapping.
+- Validation passed: `npm run typecheck:mobile`, serial Playwright `27/27`, and `git diff --check`; the existing Expo Web `/admin` route returned HTTP 200. Full-screen captures: `screenshots/admin-overview-final-desktop.png` and `screenshots/admin-overview-final-mobile.png`.
+- All admin numbers/actions remain local preview fixtures, not production Supabase data, real messaging, or payments.
