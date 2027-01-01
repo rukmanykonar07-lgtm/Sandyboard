@@ -426,6 +426,8 @@ test("admin faculty compensation, recipient search, and report filter dialogs ar
 
   await page.getByRole("button", { name: "Faculty", exact: true }).click();
   const directoryPanel = page.getByTestId("faculty-directory-panel");
+  await page.mouse.move(700, 300); // leave the hover-expanding sidebar before measuring
+  await page.waitForTimeout(600);
   const directoryHeight = await directoryPanel.evaluate((el) =>
     el.getBoundingClientRect().height,
   );
